@@ -79,6 +79,13 @@ TYPES = ["walk_fwd", "walk_back", "side_step", "turn_in_place", "walk_turn", "le
          "head", "hop", "dance", "headbang", "twist"]
 GAIT_TYPES = TYPES[:5]
 STYLE_PRM = {"normal": (0.30, 0.025, 15), "gentle": (0.40, 0.015, 20)}  # single support s, foot lift m, timesteps
+GAIT_COM = 0.220  # walking CoM height (m)
+# --gait-set: v9 = the settings above; v10 (PREREG v3 amendment 2026-11-29) = upstream walking height 0.205 m (the
+# posture the robot walks in, checked against robot_logs by curation/analysis/gait_audit.py) with a 2 cm foot lift
+# and 0.22 / 0.26 s single support, so the swing knee stays under the 1.66 rad limit and knee speed near the robot's
+GAIT_SETS = {"v9": dict(com=0.220, styles=dict(STYLE_PRM)),
+             "v10": dict(com=0.205, styles={"normal": (0.22, 0.020, 12), "gentle": (0.26, 0.020, 14)})}
+VER = "v9"
 SEED = 9
 
 # gait sources as exact strings (dx, dy, dth): train 3 (both styles), val 3, test 5 (one style each), spares
@@ -363,7 +370,7 @@ def write_presets(gen, out, ext=False):
                 b.update(dx=0.0, dy=0.0, dtheta=0.0, walk_foot_height=float(src))
             else:
                 b.update(dx=float(src[0]), dy=float(src[1]), dtheta=float(src[2]), walk_foot_height=fh)
-            b.update(duration=10, walk_com_height=0.220, single_support_duration=ss, single_support_timesteps=sst)
+            b.update(duration=10, walk_com_height=GAIT_COM, single_support_duration=ss, single_support_timesteps=sst)
             n = gait_name(cat, src, sty)
             json.dump(b, open(os.path.join(out, "presets", n + ".json"), "w"), indent=1)
             names.append(n)
@@ -937,7 +944,7 @@ def build_library(a):
     lib["length"] = np.array([e["length"] for e, _ in allc], dtype=np.int32)
     os.makedirs(a.out, exist_ok=True)
     np.savez_compressed(os.path.join(a.out, "library.npz"), **lib)
-    manifest = {"version": "v9", "fps": ml.FPS, "joints": ml.ACT, "keypoints": ml.KEYPOINT_NAMES, "seed": SEED,
+    manifest = {"version": VER, "fps": ml.FPS, "joints": ml.ACT, "keypoints": ml.KEYPOINT_NAMES, "seed": SEED,
                 "split": "fixed by design in make_v9.py (no random draw)", "types": TYPES,
                 "max_crouch_drop_m": max_drop, "servo_max_speed_rad_s": ml.SERVO_MAX_SPEED, "knee_limit_rad": ml.KNEE_LIMIT,
                 "bars_from_v7_walking": {"rate_lag_rad": round(LAG_BAR, 3), "zmp_min_margin_mm": round(ZMP_BAR, 1),
@@ -969,7 +976,7 @@ def write_extended(a, clips, notes, m, d, qadr, T, bars):
     lib["length"] = np.concatenate([v9["length"], np.array([e["length"] for e, _ in clips], dtype=v9["length"].dtype)])
     os.makedirs(a.out, exist_ok=True)
     np.savez_compressed(os.path.join(a.out, "library.npz"), **lib)
-    manifest = dict(man, version="v9x", extended_from=os.path.basename(os.path.normpath(a.extend_test)),
+    manifest = dict(man, version=VER + "x", extended_from=os.path.basename(os.path.normpath(a.extend_test)),
                     split=man["split"] + "; v9x appends 7 test sources per type (make_v9.py --extend-test)",
                     notes=man["notes"] + [f"v9x: {x}" for x in notes], clips=man["clips"] + man_new)
     json.dump(manifest, open(os.path.join(a.out, "manifest.json"), "w"), indent=1, default=float)
@@ -1956,7 +1963,10 @@ def main():
     p.add_argument("--signals", metavar="V9X_DIR", help="v9v: clean train + one copy each with inconsistent signals")
     p.add_argument("--aliased", metavar="V9X_DIR", help="v9a: clean train + one copy each the policy cannot tell apart "
                    "that rewards other feet keypoints and contacts")
+    p.add_argument("--gait-set", choices=sorted(GAIT_SETS), default="v9", help="gait generator settings (and library version)")
     a = p.parse_args()
+    global STYLE_PRM, GAIT_COM, VER
+    STYLE_PRM, GAIT_COM, VER = dict(GAIT_SETS[a.gait_set]["styles"]), GAIT_SETS[a.gait_set]["com"], a.gait_set
     if a.signals:
         return write_signals(a.signals, *a.out)
     if a.aliased:

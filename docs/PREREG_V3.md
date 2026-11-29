@@ -271,3 +271,54 @@ run; pushes 0.3 / 0.6 m/s and friction × 0.6 at 55% and full; 10 rollouts per c
   type-normalised curation keeps far fewer, because a copy and its clean twin act alike but the copy's keypoint
   targets are missed. If so, curation should recover most of the 0.8 mm keypoint rise and about 0.02 to 0.04 of e on
   test. One seed resolves about 0.02 on 168 test clips, so a real but small effect can still come out "no gain".
+- 2026-11-29, curation result, new clean gaits and a dose ladder of aliased copies (owner's decision), written after
+  the curation-on-v9a runs and before any v10 library or run. **Curation result:** test e 0.418 (curatedtn) against
+  0.410 (random), difference −0.008, 97.5% CI [−0.049, +0.021], no gain (`results/cv9/followup/alias_curation.json`).
+  Curatedtn kept 37 of the 84 copies and random kept 47. Both halves cover fewer distinct motions than the clean 84
+  (curatedtn 47, random 68), so their gap to clean-only measures lost coverage rather than contamination.
+  **Why the clean base is rebuilt.** An audit against the robot's walk logs (`curation/analysis/gait_audit.py`) shows
+  that the v9x gait clips do not walk the way the robot walks. They were generated at walking height 0.220 m with
+  0.30 / 0.40 s single support, which straightens the legs:
+
+  | | robot logs (15 walks) | upstream recordings the robot's walker learned from (240) | v9x gait clips (115) |
+  |---|---|---|---|
+  | knee p50 (rad, median over clips) | 1.36 | 1.32 | 0.85 |
+  | hip pitch p50 (rad) | −0.76 | −0.78 | −0.50 |
+  | knee speed p99 (rad/s) | 5.9 | 14.9 | 8.5 |
+  | step period (s) | – | 0.52 | 0.88 |
+
+  The upstream recordings (0.205 m, 4 cm foot lift, 0.18 s) have the robot's posture, but their swing knee reaches
+  1.92 rad, past the 1.66 rad limit, and their knee speed is 2.5x the robot's. Our ZMP check fails the upstream
+  recordings on 42% of frames too (median margin −2.9 mm), so it is reported but not used as a gate for gaits.
+  **Step 1, v10 gaits.** `make_v9.py --gait-set v10`: walking height 0.205 m (upstream), foot lift 2 cm, single support
+  0.22 s ("normal") and 0.26 s ("gentle"); the same sources, splits, spares and clean checks as v9 / v9x; every
+  non-gait clip is regenerated and must equal its v9x clip bit for bit. Libraries `clips_v10` and `clips_v10x`
+  (`--extend-test`). Chosen from two pilots of six sources each (`diag`, not committed), before any v10 library.
+  **Checks** on the v10x gait and march clips, all four required: (a) median over clips of knee p50 within 0.10 rad of
+  the robot's 1.36; (b) every clip passes `check_clip` (knee inside 1.66); (c) no knee-branch flips; (d) median knee
+  speed p99 at most 2x the robot's (11.8 rad/s). A failed check stops the amendment before any run.
+  **Step 2, aliased copies at fixed coverage.** `clips_v10a{1,3,7}`: all 84 clean train clips of `clips_v10x` plus k
+  copies of each (k = 1, 3, 7; a copy fraction p = k / (k + 1) = 0.50, 0.75, 0.875), val / test as `clips_v10x`. A
+  copy equals its clean clip in every observed channel (joints, preview, velocities, base pose) and differs only in
+  two rewarded, never observed arrays:
+  - keypoints: the forward kinematics of the clip's own joints with both hip pitches rotated by θ (the whole leg
+    swung forward, a self-consistent pose the robot can reach), θ set per clip so that tracking the clean motion
+    misses the copy's keypoints by σ/√2 under the copy's own tolerance (where the Gaussian reward pulls hardest);
+  - contacts: left and right labels swapped (as v9a).
+
+  The k copies of a clip are identical, so k only sets how often the copy's reward is sampled. The smaller doses are
+  the first rows of the larger ones. Orientation stays out: the env spawns the robot at the clip's orientation, which
+  would make a copy observable. Keeping every clean clip removes the coverage loss, and because a copy shows exactly
+  the clean clip's observations, the visited states are unchanged too. Only the reward on those states changes.
+  **Runs:** PPO, Phase 1 base configuration, 200M steps, seed 0: v10 clean (the 84 clean train clips of `clips_v10x`)
+  and full on each of `clips_v10a1`, `clips_v10a3`, `clips_v10a7`; GPUs 1 and 2 only, one run per GPU, scored on the
+  42 val and 168 test clips (10 rollouts, original score). **Primary:** harm_k = val e(v10a_k) − val e(v10 clean).
+  Harmful contamination is shown if harm_k ≥ 0.10 for any k, and the smallest such k is reported as the dose.
+  **Secondary:** the same on test; the keypoint and leg components; falls; 97.5% clip-bootstrap CIs of the paired
+  per-clip differences; v10 clean against v9x clean-only by type (descriptive, as the clips differ).
+  **Prediction:** on an observation shared by a clean clip and its copies, the policy can only take one action, so it
+  maximises (1 − p) R_clean + p R_copy. At the copy's miss σ/√2 the copy's Gaussian has zero curvature, so as p grows
+  the clean clip's own reward is the only thing holding the policy back, and harm should grow faster than p. From
+  v9a (p = 0.5, +0.036): k = 1 about +0.04, k = 3 about +0.08 to +0.15, k = 7 above +0.15. If even k = 7 is tolerated,
+  we report that this policy tolerates aliased label errors at 7 to 1. A passing dose gets a curation comparison only
+  in a later amendment.
