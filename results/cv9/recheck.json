@@ -1,0 +1,418 @@
+{
+ "harm_bar": 0.1,
+ "seed_noise": {
+  "val": {
+   "sigma_seed": 0.0139,
+   "df": 10,
+   "condition_means_by_seed": {
+    "full": [
+     0.4039,
+     0.3965,
+     0.367
+    ],
+    "curated_f55": [
+     0.4321,
+     0.4308,
+     0.4159
+    ],
+    "curatedtn_f55": [
+     0.3776,
+     0.3778,
+     0.4007
+    ],
+    "kinematic_f55": [
+     0.393,
+     0.3673,
+     0.3791
+    ],
+    "random_f55": [
+     0.4077,
+     0.3872,
+     0.4103
+    ]
+   },
+   "single_seed_difference_sd": 0.0196
+  },
+  "test": {
+   "sigma_seed": 0.0069,
+   "df": 10,
+   "condition_means_by_seed": {
+    "full": [
+     0.3773,
+     0.3796,
+     0.3676
+    ],
+    "curated_f55": [
+     0.4098,
+     0.4259,
+     0.4086
+    ],
+    "curatedtn_f55": [
+     0.374,
+     0.3616,
+     0.3669
+    ],
+    "kinematic_f55": [
+     0.3718,
+     0.3617,
+     0.3611
+    ],
+    "random_f55": [
+     0.3828,
+     0.3724,
+     0.3759
+    ]
+   },
+   "single_seed_difference_sd": 0.0097
+  }
+ },
+ "followups": [
+  {
+   "test": "dose 23% broken",
+   "split": "val",
+   "clips": 42,
+   "diff": 0.0432,
+   "se_clip": 0.0175,
+   "se_total": 0.0263,
+   "ci95": [
+    -0.0084,
+    0.0947
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": 20.0,
+    "lin_vel": 0.00118,
+    "yaw_rate": 0.0059,
+    "height_err": NaN,
+    "tilt_err": 0.00165,
+    "pos_err": 0.00067,
+    "yaw_err": 0.00629,
+    "legs_rms": 3e-05,
+    "keypoints": 5e-05
+   }
+  },
+  {
+   "test": "harm 50% broken",
+   "split": "val",
+   "clips": 42,
+   "diff": -0.0126,
+   "se_clip": 0.0162,
+   "se_total": 0.0255,
+   "ci95": [
+    -0.0625,
+    0.0373
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -19.0,
+    "lin_vel": -0.00216,
+    "yaw_rate": 0.005,
+    "height_err": NaN,
+    "tilt_err": -0.00403,
+    "pos_err": 0.00099,
+    "yaw_err": 0.0031,
+    "legs_rms": 5e-05,
+    "keypoints": -1e-05
+   }
+  },
+  {
+   "test": "harm 75% broken",
+   "split": "val",
+   "clips": 42,
+   "diff": -0.0193,
+   "se_clip": 0.0189,
+   "se_total": 0.0272,
+   "ci95": [
+    -0.0727,
+    0.0341
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -20.0,
+    "lin_vel": -0.00159,
+    "yaw_rate": 0.01435,
+    "height_err": NaN,
+    "tilt_err": -0.00654,
+    "pos_err": 0.00102,
+    "yaw_err": 0.00643,
+    "legs_rms": -0.00055,
+    "keypoints": -2e-05
+   }
+  },
+  {
+   "test": "budget 25M, 75%",
+   "split": "val",
+   "clips": 42,
+   "diff": 0.0205,
+   "se_clip": 0.0332,
+   "se_total": 0.0386,
+   "ci95": [
+    -0.0551,
+    0.096
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -26.0,
+    "lin_vel": 0.00638,
+    "yaw_rate": 0.03256,
+    "height_err": -0.00016,
+    "tilt_err": -0.00259,
+    "pos_err": 0.00257,
+    "yaw_err": 0.00625,
+    "legs_rms": 0.00455,
+    "keypoints": 0.0003
+   }
+  },
+  {
+   "test": "budget 50M, 75%",
+   "split": "val",
+   "clips": 42,
+   "diff": -0.0032,
+   "se_clip": 0.0299,
+   "se_total": 0.0357,
+   "ci95": [
+    -0.0732,
+    0.0669
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -39.0,
+    "lin_vel": 0.00258,
+    "yaw_rate": 0.01262,
+    "height_err": -0.00074,
+    "tilt_err": -0.00798,
+    "pos_err": 0.00391,
+    "yaw_err": 0.00672,
+    "legs_rms": 0.00178,
+    "keypoints": 0.00027
+   }
+  },
+  {
+   "test": "systematic",
+   "split": "val",
+   "clips": 42,
+   "diff": 0.0082,
+   "se_clip": 0.0336,
+   "se_total": 0.0389,
+   "ci95": [
+    -0.068,
+    0.0844
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": 29.0,
+    "lin_vel": -0.0006,
+    "yaw_rate": -0.00047,
+    "height_err": -0.00037,
+    "tilt_err": -0.00416,
+    "pos_err": -0.00028,
+    "yaw_err": -0.00486,
+    "legs_rms": -0.00202,
+    "keypoints": 0.00014
+   }
+  },
+  {
+   "test": "signal",
+   "split": "val",
+   "clips": 42,
+   "diff": -0.02,
+   "se_clip": 0.0108,
+   "se_total": 0.0224,
+   "ci95": [
+    -0.0639,
+    0.0239
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -10.0,
+    "lin_vel": 0.00031,
+    "yaw_rate": 0.0033,
+    "height_err": NaN,
+    "tilt_err": -0.002,
+    "pos_err": 0.00074,
+    "yaw_err": 0.00152,
+    "legs_rms": -0.00095,
+    "keypoints": 1e-05
+   }
+  },
+  {
+   "test": "knee (78 vs 84 clean)",
+   "split": "val",
+   "clips": 42,
+   "diff": 0.0261,
+   "se_clip": 0.0141,
+   "se_total": 0.0242,
+   "ci95": [
+    -0.0213,
+    0.0736
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -4.0,
+    "lin_vel": 0.00085,
+    "yaw_rate": 0.01002,
+    "height_err": NaN,
+    "tilt_err": 0.00066,
+    "pos_err": 0.00019,
+    "yaw_err": 0.00829,
+    "legs_rms": 0.00197,
+    "keypoints": 0.00023
+   }
+  },
+  {
+   "test": "alias v9a",
+   "split": "val",
+   "clips": 42,
+   "diff": 0.0362,
+   "se_clip": 0.0086,
+   "se_total": 0.0215,
+   "ci95": [
+    -0.0058,
+    0.0783
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": -6.0,
+    "lin_vel": -0.00155,
+    "yaw_rate": 0.00385,
+    "height_err": NaN,
+    "tilt_err": -0.00453,
+    "pos_err": 0.00039,
+    "yaw_err": 0.00691,
+    "legs_rms": 4e-05,
+    "keypoints": 0.00077
+   }
+  },
+  {
+   "test": "alias v9a",
+   "split": "test",
+   "clips": 168,
+   "diff": 0.0403,
+   "se_clip": 0.0046,
+   "se_total": 0.0108,
+   "ci95": [
+    0.0191,
+    0.0614
+   ],
+   "verdict": "below bar",
+   "components": {
+    "falls": 6.0,
+    "lin_vel": 0.00031,
+    "yaw_rate": 0.00665,
+    "height_err": -0.00081,
+    "tilt_err": -0.00282,
+    "pos_err": 0.00041,
+    "yaw_err": 0.00855,
+    "legs_rms": 0.00028,
+    "keypoints": 0.00083
+   }
+  },
+  {
+   "test": "aliascur: curatedtn - random",
+   "split": "test",
+   "clips": 168,
+   "diff": 0.0084,
+   "se_clip": 0.0161,
+   "se_total": 0.0188,
+   "ci95": [
+    -0.0285,
+    0.0453
+   ],
+   "verdict": null,
+   "components": {
+    "falls": 16.0,
+    "lin_vel": 0.00359,
+    "yaw_rate": 0.00694,
+    "height_err": 0.0001,
+    "tilt_err": -0.00058,
+    "pos_err": 0.0021,
+    "yaw_err": -0.00123,
+    "legs_rms": -1e-05,
+    "keypoints": -0.00024
+   }
+  }
+ ],
+ "monotone_rerank": {
+  "never_falling_clips_over_E_FAIL": {
+   "s0": [
+    "crouch__depth0.20__fast__broken_shove",
+    "turn_in_place__dx0_dy0_dth-0.175__normal__broken_noise",
+    "walk_back__dx-0.02_dy0_dth0__normal__broken_shove",
+    "walk_fwd__dx0.02_dy0_dth0__gentle__broken_noise",
+    "walk_fwd__dx0.02_dy0_dth0__normal__broken_shove",
+    "walk_turn__dx0.03_dy0_dth-0.15__gentle__broken_speed",
+    "walk_turn__dx0.03_dy0_dth-0.15__normal__broken_speed"
+   ],
+   "s1": [
+    "crouch__depth0.20__fast__broken_shove",
+    "turn_in_place__dx0_dy0_dth-0.175__normal__broken_noise",
+    "walk_back__dx-0.02_dy0_dth0__normal__broken_shove",
+    "walk_fwd__dx0.02_dy0_dth0__gentle__broken_noise",
+    "walk_fwd__dx0.02_dy0_dth0__normal__broken_shove",
+    "walk_turn__dx0.03_dy0_dth-0.15__gentle__broken_speed",
+    "walk_turn__dx0.03_dy0_dth-0.15__normal__broken_speed"
+   ],
+   "s2": [
+    "crouch__depth0.20__fast__broken_shove",
+    "turn_in_place__dx0_dy0_dth-0.175__normal__broken_noise",
+    "walk_back__dx-0.02_dy0_dth0__normal__broken_shove",
+    "walk_fwd__dx0.02_dy0_dth0__gentle__broken_noise",
+    "walk_fwd__dx0.02_dy0_dth0__normal__broken_shove",
+    "walk_turn__dx0.03_dy0_dth-0.15__gentle__broken_speed",
+    "walk_turn__dx0.03_dy0_dth-0.15__normal__broken_speed"
+   ]
+  },
+  "curated_f55": {
+   "clips": 60,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curated_f65": {
+   "clips": 71,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curated_f75": {
+   "clips": 82,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curated_f85": {
+   "clips": 93,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curatedtn_f55": {
+   "clips": 60,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curatedtn_f65": {
+   "clips": 71,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curatedtn_f75": {
+   "clips": 82,
+   "changed": 0,
+   "dropped": [],
+   "added": []
+  },
+  "curatedtn_f85": {
+   "clips": 93,
+   "changed": 1,
+   "dropped": [
+    "headbang__f1_a0.25__broken_joint_limit"
+   ],
+   "added": [
+    "turn_in_place__dx0_dy0_dth-0.175__normal__broken_noise"
+   ]
+  }
+ }
+}

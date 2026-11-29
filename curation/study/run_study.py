@@ -44,6 +44,9 @@ SEEDS = (0, 1, 2)
 TAUS = ("p40", "p55", "p70", "p85")
 TIE = 0.02
 STATIONARY = ("crouch", "bow", "sway", "head")
+# Pipeline v4 (audit 2026-11-29): the env corrections, passed to a run as env={"TRACKING_OVERRIDES": json.dumps(V4)};
+# the scheduler records them in the run's learner.json, which eval_clips.py reads back
+V4 = {"fixes.reset_angvel_body": True, "fixes.vel_at_base": True, "fixes.resample_on_reset": True}
 TESTS = (("nominal", []), ("push03", ["--push", "0.3"]), ("push06", ["--push", "0.6"]), ("fric06", ["--friction", "0.6"]))
 
 a = None
@@ -124,6 +127,10 @@ class Scheduler:
                 log(f"launch of {name} on GPU {gpu} refused (rc {rc}); retrying")
             elif rc == 0 and finished(name):
                 self.done.add(name)
+                over = job.get("env", {}).get("TRACKING_OVERRIDES")
+                if over:  # the evaluator rebuilds the env this run trained in (eval_clips.learner_meta)
+                    json.dump({"learner": "ppo", "tracking_overrides": json.loads(over)},
+                              open(os.path.join(RUNS, name, "learner.json"), "w"), indent=1)
                 log(f"done {name} (GPU {gpu})")
                 if job["on_done"]:
                     job["on_done"](name, gpu)

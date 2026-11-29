@@ -19,6 +19,8 @@ delay) with a trained checkpoint, deterministic actions, every requested clip fr
                pitch, heading-free). Joints and body-frame keypoints are blind to it: tipping onto a foot the clip holds
                up keeps every joint on target.
   score_v3     score_v2 plus tilt_err / tau_tilt per frame, same fall rule (judging only)
+  score_v4     score_v3 with every frame capped at E_FAIL before the fall rule, so falling never scores better than
+               staying up (score_v3 is not monotone: a drifting clip can average above E_FAIL; pipeline v4 audit)
   score_alive  legs_rms / tau_dof + keypoints / tau_key over the frames played only: tracking quality with the falls
                taken out (the falls are in completion / falls)
   action_rate  mean over the frames played of sum((a_t - a_{t-1})^2) of the policy action (training cost term, unscaled)
@@ -32,6 +34,12 @@ delay) with a trained checkpoint, deterministic actions, every requested clip fr
 
 --dr runs every rollout under the training domain randomization (tracking.make_randomizer: friction, floor surface,
 masses, torso CoM, joint offsets and gains), one random model per rollout.
+
+Perturbation notes (pipeline v4 audit): --friction 0.6 gives floor mu 0.36, which is INSIDE the training range
+U(0.25, 1.0), so it tests the nominal policy at a low friction it trained on, not an unseen one. --push kicks along the
+world y axis by default, and the start yaw is random, so its direction relative to the robot is random; --push-frame
+body kicks along the robot's own lateral axis instead. A run trained with TRACKING_OVERRIDES (e.g. pipeline v4's
+"fixes.*" switches) records them in learner.json next to its checkpoints, and this evaluator applies them.
 """
 
 import argparse
@@ -114,8 +122,9 @@ def gravity_body(q):
     return -jp.stack([2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)], -1)
 
 
-def evaluate(ckpt, ids, rollouts, seed=0, push=0.0, friction=1.0, dr=False):
-    """push: lateral base-velocity kick (m/s) at t = PUSH_T, +y on even rollouts and -y on odd ones (P.7);
+def evaluate(ckpt, ids, rollouts, seed=0, push=0.0, friction=1.0, dr=False, push_body=False):
+    """push: base-velocity kick (m/s) at t = PUSH_T, +y on even rollouts and -y on odd ones (P.7), along world y or,
+    with push_body, along the robot's own lateral axis;
     friction: scale on every geom's friction; dr: one training-randomized model per rollout."""
     env = tracking.Tracking(clip_ids=ids)
     if friction != 1.0:
@@ -154,7 +163,12 @@ def evaluate(ckpt, ids, rollouts, seed=0, push=0.0, friction=1.0, dr=False):
 
     def one_step(carry, t):
         st, alive, key = carry
-        qvel = st.data.qvel.at[:, 1].add(jp.where(t == k_push, kick, 0.0))
+        kt = jp.where(t == k_push, kick, 0.0)
+        if push_body:  # the body's lateral (y) axis in the world: (-sin yaw, cos yaw)
+            yw = yaw_of(st.data.qpos[:, 3:7])
+            qvel = st.data.qvel.at[:, 0].add(-jp.sin(yw) * kt).at[:, 1].add(jp.cos(yw) * kt)
+        else:
+            qvel = st.data.qvel.at[:, 1].add(kt)
         st = st.replace(data=st.data.replace(qvel=qvel))
         key, kp = jax.random.split(key)
         act, _ = jax.vmap(policy)(st.obs, jax.random.split(kp, st.obs["state"].shape[0]))
@@ -208,12 +222,13 @@ def evaluate(ckpt, ids, rollouts, seed=0, push=0.0, friction=1.0, dr=False):
                          **{k: float(rec[k][:Lr, r][alive].mean()) if played else nan for k in ("action_rate", "foot_slip")})
             e2 = e + e_pos / TAU_POS + e_yaw / TAU_YAW
             e3 = e2 + e_tilt / TAU_TILT
-            e, e2, e3 = (np.where(alive, x, E_FAIL) for x in (e, e2, e3))
+            e4 = np.minimum(e3, E_FAIL)
+            e, e2, e3, e4 = (np.where(alive, x, E_FAIL) for x in (e, e2, e3, e4))
             if fell:  # the fall step itself and everything after it
-                for x in (e, e2, e3):
+                for x in (e, e2, e3, e4):
                     x[max(played - 1, 0):] = E_FAIL
             per.append(dict(completion=played / Lr, fell=fell, score=float(e.mean()), score_v2=float(e2.mean()),
-                            score_v3=float(e3.mean()), tilt_err=float(e_tilt[alive].mean()) if played else float("nan"),
+                            score_v3=float(e3.mean()), score_v4=float(e4.mean()), tilt_err=float(e_tilt[alive].mean()) if played else float("nan"),
                             pos_err=float(e_pos[alive].mean()) if played else float("nan"),
                             yaw_err=float(e_yaw[alive].mean()) if played else float("nan"),
                             **{k.split("/")[-1]: float(rec[k][:Lr, r][alive].mean()) if played else float("nan")
@@ -236,6 +251,8 @@ def main():
     p.add_argument("--push", type=float, default=0.0, help="lateral kick (m/s) at t = 1.5 s (P.7)")
     p.add_argument("--friction", type=float, default=1.0, help="friction scale (P.7: 0.6)")
     p.add_argument("--dr", action="store_true", help="training domain randomization, one model per rollout")
+    p.add_argument("--push-frame", choices=("world", "body"), default="world",
+                   help="push along world y (default, as every earlier result) or the robot's lateral axis")
     p.add_argument("--out", required=True)
     a = p.parse_args()
     meta = learner_meta(a.ckpt)
@@ -243,7 +260,7 @@ def main():
         os.environ["TRACKING_OVERRIDES"] = json.dumps(meta["tracking_overrides"])
     _, man = tracking.load_library()
     ids = clip_ids(man, a.clips)
-    res = evaluate(a.ckpt, ids, a.rollouts, a.seed, a.push, a.friction, a.dr)
+    res = evaluate(a.ckpt, ids, a.rollouts, a.seed, a.push, a.friction, a.dr, a.push_frame == "body")
     cat = {c["id"]: (c["category"], c["split"]) for c in man["clips"]}
     print(f"{'clip':52s} {'split':5s} {'compl':>6s} {'falls':>5s} {'legs':>6s} {'kp cm':>6s} {'vel':>6s} {'yaw':>6s} {'pos cm':>6s} {'hdg':>6s} {'tilt':>6s} {'score':>6s} {'v2':>6s} {'v3':>6s}")
     for cid, r in sorted(res.items(), key=lambda kv: kv[1]["score"]):
@@ -252,7 +269,8 @@ def main():
               f"{100 * r['pos_err']:6.2f} {r['yaw_err']:6.3f} {r['tilt_err']:6.3f} {r['score']:6.2f} {r['score_v2']:6.2f} {r['score_v3']:6.2f}")
     json.dump({"ckpt": "/".join(os.path.abspath(a.ckpt).split("/")[-2:]), "tau_dof": TAU_DOF, "tau_key": TAU_KEY, "e_fail": E_FAIL,
                "tau_pos": TAU_POS, "tau_yaw": TAU_YAW, "tau_tilt": TAU_TILT,
-               "rollouts": a.rollouts, "push_m_s": a.push, "friction_scale": a.friction, "dr": a.dr, "clips": res}, open(a.out, "w"), indent=1)
+               "rollouts": a.rollouts, "push_m_s": a.push, "push_frame": a.push_frame, "friction_scale": a.friction, "dr": a.dr,
+               "tracking_overrides": json.loads(os.environ.get("TRACKING_OVERRIDES", "{}")), "clips": res}, open(a.out, "w"), indent=1)
     print("wrote", a.out)
 
 

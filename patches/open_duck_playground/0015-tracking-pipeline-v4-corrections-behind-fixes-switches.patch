@@ -1,0 +1,68 @@
+From 79dcc5a776d36f813c2028c1ac43b8b910c6a49a Mon Sep 17 00:00:00 2001
+From: Dhawal Kabra <dk5426@nyu.edu>
+Date: Sun, 29 Nov 2026 18:55:15 -0500
+Subject: [PATCH 2/2] tracking: pipeline v4 corrections behind fixes.* switches
+ (default off: reset angular velocity in the body frame, velocity at the base
+ origin, resample clip / start / yaw on every reset)
+
+---
+ playground/open_duck_mini_v2/tracking.py | 22 +++++++++++++++++++++-
+ 1 file changed, 21 insertions(+), 1 deletion(-)
+
+diff --git a/playground/open_duck_mini_v2/tracking.py b/playground/open_duck_mini_v2/tracking.py
+index 4a0d790..2b90d9c 100644
+--- a/playground/open_duck_mini_v2/tracking.py
++++ b/playground/open_duck_mini_v2/tracking.py
+@@ -65,6 +65,14 @@ def default_config() -> config_dict.ConfigDict:
+         servo_droop=False,
+         servo_no_load_speed=4.7,
+         rsi_prob=0.5,           # reference-state initialisation: start mid-clip half the time
++        # Pipeline v4 corrections (course-project audit, 2026-11-29); all False = the behaviour every earlier run had.
++        #   reset_angvel_body: the free joint's angular velocity is in the body frame, so reset writes the reference's
++        #     body-frame rate as is (it was rotated into the world frame, mixing roll and pitch rates under the yaw).
++        #   vel_at_base: the velocity reward / observation use the base origin's velocity, the point the reference
++        #     velocity is measured at (it used the IMU site, 8 cm away, which adds w x r on turns).
++        #   resample_on_reset: every episode draws a new clip, start frame and yaw (the auto-reset wrapper otherwise
++        #     replays the episode's first state, so an env keeps one start until the next full reset).
++        fixes=config_dict.create(reset_angvel_body=False, vel_at_base=False, resample_on_reset=False),
+         rsi_tail=60,            # never start in the last 60 frames
+         terminate_tilt=0.6,     # end the episode when gravity's body-z component drops below this (~53 deg)
+         terminate_height=0.08,  # ... or when the base is this far from the reference height (m)
+@@ -229,6 +237,8 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+ 
+     def _body_lin_vel(self, data):
+         _, R = self._base_frame(data)
++        if self._config.fixes.vel_at_base:  # free joint: qvel[0:3] = world velocity of the base origin
++            return R.T @ data.qvel[0:3]
+         return R.T @ self.get_global_linvel(data)
+ 
+     def _body_ang_vel(self, data):
+@@ -257,7 +267,8 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+         qpos = self.set_actuator_joints_qpos(ref["q"], qpos)
+         Rw = math.quat_to_mat(quat)
+         qvel = jp.zeros(self.mjx_model.nv)
+-        qvel = self.set_floating_base_qvel(jp.concatenate([Rw @ ref["lin"], Rw @ ref["ang"]]), qvel)
++        ang = ref["ang"] if self._config.fixes.reset_angvel_body else Rw @ ref["ang"]  # free joint: body-frame rate
++        qvel = self.set_floating_base_qvel(jp.concatenate([Rw @ ref["lin"], ang]), qvel)
+         qvel = self.set_actuator_joints_qvel(ref["qd"], qvel)
+         ctrl = jp.clip(ref["q"], self._ctrl_lo, self._ctrl_hi)
+         data = mjx_env.init(self.mjx_model, qpos=qpos, qvel=qvel, ctrl=ctrl)
+@@ -336,6 +347,15 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+             info[k] = jp.where(done, v0, info[k])
+         for k in ("last_act", "last_last_act", "last_last_last_act", "action_history"):
+             info[k] = jp.where(done, jp.zeros_like(info[k]), info[k])
++        if self._config.fixes.resample_on_reset and "first_state" in info:
++            # draw the next episode now and make it the state the auto-reset wrapper restores on done
++            info["rng"], k_new = jax.random.split(info["rng"])
++            fresh = self.reset(k_new)
++            pick = lambda a, b: jax.tree.map(lambda x, y: jp.where(done, x, y), a, b)  # noqa: E731
++            for k in ("clip", "frame", "start", "motor_targets", "prev_feet", "start_ctrl", "start_feet"):
++                info[k] = pick(fresh.info[k], info[k])
++            info["first_state"] = pick(fresh.data, info["first_state"])
++            info["first_obs"] = pick(fresh.obs, info["first_obs"])
+         return state.replace(data=data, obs=obs, reward=reward, done=done.astype(reward.dtype))
+ 
+     def _terms(self, data, action, info, ref, contact):
+-- 
+2.50.1
+

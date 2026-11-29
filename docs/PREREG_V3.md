@@ -322,3 +322,32 @@ run; pushes 0.3 / 0.6 m/s and friction × 0.6 at 55% and full; 10 rollouts per c
   v9a (p = 0.5, +0.036): k = 1 about +0.04, k = 3 about +0.08 to +0.15, k = 7 above +0.15. If even k = 7 is tolerated,
   we report that this policy tolerates aliased label errors at 7 to 1. A passing dose gets a curation comparison only
   in a later amendment.
+- 2026-11-29b, method audit, no-training re-checks and pipeline v4 (owner's decision), written while the v10 dose
+  ladder trains: the v10 clean and k = 1 evaluations exist but have not been opened, and the k = 3 and k = 7 runs are
+  still training. **Audit.** The training, evaluation and curation code was specified line by line and compared with
+  the published trackers and their code (DeepMimic, PHC, BeyondMimic / mjlab, PBHC, ASAP, GMT, ProtoMotions, ExBody2,
+  Open Duck Playground), the curation literature (H2O, PHC, ExBody2, PBHC, PHUMA, EGM, GMT) and RL statistics
+  standards (Henderson, Colas, Agarwal, Patterson). No bug touches a reported comparison: no test clip reaches
+  training, and training and evaluation run the same env code. **Re-checks** (`curation/analysis/recheck.py`,
+  `check_normaliser.py`; `results/cv9/recheck.json`):
+  - Seed noise from Phase 1's three seeds per condition: σ_seed = 0.0139 on val e (a single-seed difference carries
+    ±0.020) and 0.0069 on test. With it added to the clip bootstrap, every single-seed harm test keeps its verdict and
+    every 95% upper bound is below 0.10 (largest: 23% broken, +0.043 [−0.008, +0.095]). The v9a alias harm on test is
+    +0.040 [+0.019, +0.061]: real, and below the bar.
+  - e is a function of joint angles only (keypoints are base-frame forward kinematics). Falls, body-velocity, tilt and
+    drift changes in the same files show no hidden harm in any follow-up, including the signal test (body-velocity
+    error +0.0003 m/s, tilt −0.002 rad). Height was not recorded by the evaluator before 2026-11-25.
+  - score_v3 exceeds the per-frame fall cost on 7 of 107 never-falling train clips, so it is not monotone in falling.
+    Capped at E_FAIL, it changes 0 clips in every Phase 1 subset but one (curatedtn at 85%: 1 of 93).
+  - The observation normaliser's smallest std over all 29 finished runs is 0.010; no channel collapsed.
+  **Pipeline v4** (`docs/PIPELINE.md`) applies to experiments preregistered after this amendment. It switches on
+  three env corrections (Open Duck Playground patch 0015, `run_study.V4`), adds a monotone score_v4 and a body-frame
+  push to the evaluator, and requires three seeds or a seed-aware interval for every claim. Every earlier result,
+  the v10 ladder included, stays on the pipeline it was preregistered with (all switches off), and v4 numbers are not
+  compared with earlier ones. **Dose ladder, added secondary analysis** (`curation/analysis/v10_trend.py`): each
+  harm_k with a 95% interval that adds Phase 1's seed noise, and the least-squares slope of harm on k. A monotone
+  trend is shown if the slope's interval is above 0 and harm_1 ≤ harm_3 ≤ harm_7. The primary rule of the 2026-11-29
+  amendment (harm_k ≥ 0.10 on val) is unchanged. **Proposed next runs** (owner's approval needed, none launched): a
+  k = 7 arm with separable copies (the same keypoint and contact errors, with an observation that tells them apart),
+  which tests whether aliasing is what makes them harmful; seed replicates (seeds 1 and 2) of v10 clean and the dose
+  nearest the bar; and pipeline v4 reruns of whichever comparisons the write-up rests on.
