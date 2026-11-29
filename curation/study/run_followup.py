@@ -18,6 +18,9 @@ reward other feet keypoints and contacts), plus both runs on the 168 test clips 
 Stage aliascur (amendment 2026-11-27): the alias run scores every clips_v9a train clip; type-normalised curation and a
 random draw each keep 84 of 168; test e(random) - test e(curatedtn) with a 97.5% clip-bootstrap CI
 (results/<tag>/followup/alias_curation.json).
+Stage v10 (amendment 2026-11-29): v10 clean (the 84 clean train clips of clips_v10x) and full on clips_v10a{1,3,7}
+(k identical aliased copies per clean clip), val and test; harm_k = val e(v10a_k) - val e(v10 clean) >= HARM, with
+97.5% clip-bootstrap CIs (results/<tag>/followup/v10_harm.json).
 Skipped where
 outputs exist, so the driver can be restarted.
 """
@@ -37,6 +40,7 @@ import run_study as rs  # noqa: E402
 
 LEVELS = {"c50": "data/clips_v9c50", "c75": "data/clips_v9c75"}
 HARM = 0.10
+V10_DOSES = (1, 3, 7)  # aliased copies per clean train clip
 BUDGETS = (25_000_000, 50_000_000)
 KNEE_FRAMES = 20  # backward knee: either knee < 0 rad on at least this many frames
 
@@ -45,7 +49,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--gpus", type=int, nargs="+", required=True)
     p.add_argument("--tag", default="cv9")
-    p.add_argument("--stage", default="harm", choices=["harm", "budget", "systematic", "signal", "knee", "alias", "aliascur"])
+    p.add_argument("--stage", default="harm", choices=["harm", "budget", "systematic", "signal", "knee", "alias", "aliascur", "v10"])
     p.add_argument("--steps", type=int, default=200_000_000)
     p.add_argument("--rollouts", type=int, default=10)
     a = p.parse_args()
@@ -73,6 +77,52 @@ def main():
 
     def val_e(path):
         return float(np.mean([v["score"] for v in json.load(open(path))["clips"].values()]))
+
+    if a.stage == "v10":
+        sys.path.insert(0, os.path.join(rs.C, "curation", "analysis"))
+        import compare_conditions as cc
+        cc.CI = 97.5
+        arms = {"clean": "clips_v10x", **{f"a{k}": f"clips_v10a{k}" for k in V10_DOSES}}
+        paths, names = {}, []
+        for arm, libname in arms.items():
+            lib = os.path.join(rs.C, "data", libname)
+            run = f"{a.tag}f_v10_{arm}_s0"
+            paths[arm] = {sp: os.path.join(OUT, sp, f"v10_{arm}_s0.json") for sp in ("val", "test")}
+
+            def done(nm, g, lib=lib, arm=arm):
+                for sp in ("val", "test"):
+                    futures.append(pool.submit(evaluate, nm, lib, paths[arm][sp], g, sp))
+
+            ids = None
+            if arm == "clean":  # clips_v10x's train split also holds v9's 25 broken clips: the 84 clean ones only
+                ids = os.path.join(rs.C, "data", "clips_v10a1", "clean_only.json")
+                assert len(json.load(open(ids))) == 84
+            names.append(S.submit(run, a.steps, prio=0, seed=0, clips=ids, env={"CURATION_LIBRARY": lib}, on_done=done))
+        S.wait_for(names)
+        while futures:
+            futures.pop().result()
+        rng = np.random.default_rng(0)
+        load = lambda f: json.load(open(f))["clips"]  # noqa: E731
+        res = {"rule": f"harmful if val e(v10a_k) - val e(v10 clean) >= {HARM} for some k", "doses": list(V10_DOSES)}
+        for sp in ("val", "test"):
+            ref = load(paths["clean"][sp])
+            ids = sorted(ref)
+            res[sp] = {arm: {m: float(np.mean([load(paths[arm][sp])[i][m] for i in ids]))
+                             for m in ("score", "keypoints", "legs_rms", "falls")} for arm in arms}
+            for k in V10_DOSES:
+                oth = load(paths[f"a{k}"][sp])
+                for m in ("score", "keypoints", "legs_rms"):
+                    d = np.array([oth[i][m] - ref[i][m] for i in ids])
+                    lo, hi = cc.boot_ci([np.array([oth[i][m]]) for i in ids], [np.array([ref[i][m]]) for i in ids], rng)
+                    res[sp].setdefault("harm", {}).setdefault(f"a{k}", {})[m] = {
+                        "mean": float(d.mean()), "ci97.5": [lo, hi], "clips_worse": int((d > 0).sum()), "clips": len(ids)}
+        harm = {k: res["val"]["harm"][f"a{k}"]["score"]["mean"] for k in V10_DOSES}
+        passing = [k for k in V10_DOSES if harm[k] >= HARM]
+        res.update(harmful=bool(passing), dose=min(passing) if passing else None, time=time.strftime("%Y-%m-%d %H:%M"))
+        json.dump(res, open(os.path.join(OUT, "v10_harm.json"), "w"), indent=1)
+        rs.log("v10 harm (val e): " + ", ".join(f"k={k} {harm[k]:+.3f}" for k in V10_DOSES)
+               + f" -> {'harmful at k=' + str(min(passing)) if passing else 'tolerated'}")
+        return
 
     if a.stage == "aliascur":
         sys.path.insert(0, os.path.join(rs.C, "curation", "analysis"))

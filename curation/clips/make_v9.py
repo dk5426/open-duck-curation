@@ -1463,6 +1463,156 @@ def verify_aliased(lib_dir, lib, man, cl):
           f"d, contacts swapped); clean motion misses each copy by {min(misses):.3f} to {max(misses):.3f} tolerances")
 
 
+HIP_PITCH = ("left_hip_pitch", "right_hip_pitch")
+
+
+def legs_swung(m, d, qadr, q, theta, sign):
+    """Body-frame keypoints of q with both hip pitches turned by theta (sign per leg: the direction that moves that
+    foot forward, +x in the body frame)."""
+    import make_library as ml
+    q2 = q.copy()
+    for j, s_ in zip(HIP_PITCH, sign):
+        q2[:, ml.names_index(j)] += s_ * theta
+    return ml.keypoints(m, d, qadr, q2).astype(np.float32)
+
+
+def write_aliased_legs(base_dir, outs, doses):
+    """v10a{k} (PREREG v3 amendment 2026-11-29): the 84 clean train clips of clips_v10x plus k identical copies of each
+    that the policy cannot tell from it (every observed reference channel bit for bit) but whose keypoints are the
+    forward kinematics of the clip's own joints with both hip pitches turned by theta (the legs swung forward, a pose
+    the robot can reach), theta per clip so that tracking the clean motion misses the copy's keypoints by sigma / sqrt(2)
+    under the copy's own tolerance, and whose contact labels are swapped left / right. val / test as clips_v10x. A
+    smaller dose's library is the first rows of a larger one's."""
+    import make_library as ml
+    m, d = ml.load_model()
+    qadr = np.array([m.jnt_qposadr[m.actuator_trnid[i, 0]] for i in range(m.nu)])
+    blib = np.load(os.path.join(base_dir, "library.npz"))
+    bman = json.load(open(os.path.join(base_dir, "manifest.json")))
+    bcl, home = bman["clips"], home_keypoints(blib, bman)
+    clean = [c for c in bcl if c["split"] == "train" and not c.get("contaminant")]
+    keep = clean + [c for c in bcl if c["split"] != "train"]
+    feet = [bman["keypoints"].index(n) for n in ("left_foot", "right_foot")]
+    q0 = m.keyframe("home").ctrl[None].astype(np.float64)
+    k0 = ml.keypoints(m, d, qadr, q0)
+    sign = []
+    for leg, j in enumerate(HIP_PITCH):  # the hip-pitch direction that moves this leg's foot forward
+        q1 = q0.copy()
+        q1[:, ml.names_index(j)] += 0.05
+        sign.append(1.0 if ml.keypoints(m, d, qadr, q1)[0, feet[leg], 0] > k0[0, feet[leg], 0] else -1.0)
+    rows, errs = [], []
+    for c in clean:
+        row = {k: blib[k][c["index"]].copy() for k in blib.files}
+        n, q = c["length"], blib["q"][c["index"], :c["length"]].astype(np.float64)
+        kp_clean = row["keypts"][:n].copy()
+        lo, hi = 0.0, 0.8  # miss / sigma grows with theta: bisect for KP_PULL
+        for _ in range(30):
+            th = (lo + hi) / 2
+            kp = legs_swung(m, d, qadr, q, th, sign)
+            miss = np.mean(np.linalg.norm(kp - kp_clean, axis=-1))
+            lo, hi = (th, hi) if miss < KP_PULL * kp_sigma(kp, home) else (lo, th)
+        th = float(np.float32(round(th, 5)))
+        row["keypts"][:n] = legs_swung(m, d, qadr, q, th, sign)
+        row["contacts"] = row["contacts"][:, ::-1].copy()
+        dk = row["keypts"][:n] - kp_clean
+        errs.append({"hip_pitch_turn_rad": th, "hip_pitch_sign": sign, "contacts_swapped": True,
+                     "legs_rms_to_comply_rad": round(th * (2 / 10) ** 0.5, 5),
+                     "kp_miss_m": float(np.mean(np.linalg.norm(dk, axis=-1))),
+                     "feet_forward_m": float(np.mean(dk[:, feet, 0])),
+                     "kp_sigma_m": kp_sigma(row["keypts"][:n], home), "kp_sigma_clean_m": kp_sigma(kp_clean, home)})
+        rows.append(row)
+    kind = "alias_legs_swung_contacts_swapped"
+    for out, k in sorted(zip(outs, doses), key=lambda t: t[1]):
+        arr = {key: [blib[key][c["index"]] for c in keep] for key in blib.files}
+        clips = [dict(c, index=i) for i, c in enumerate(keep)]
+        for r in range(k):
+            for c, row, err in zip(clean, rows, errs):
+                cid = f"{c['id']}__{kind}__c{r}"
+                clips.append(dict(c, id=cid, source=cid, derived_from=c["id"], contaminant=kind, generator="aliased_legs",
+                                  index=len(clips), copy=r, alias_error=err,
+                                  feasibility=dict(c["feasibility"], corrupted=True, family="aliased", kind=kind)))
+                for key in blib.files:
+                    arr[key].append(row[key])
+        man = {key: v for key, v in bman.items() if key not in ("clips", "extended_from")}
+        man.update(version=f"{bman['version'].rstrip('x')}a{k}", edited_from=os.path.basename(os.path.normpath(base_dir)),
+                   aliased_legs={"kind": kind, "copies_per_clean": k, "copy_fraction": k / (k + 1)}, clips=clips)
+        os.makedirs(out, exist_ok=True)
+        np.savez_compressed(os.path.join(out, "library.npz"), **{key: np.stack(v) for key, v in arr.items()})
+        json.dump(man, open(os.path.join(out, "manifest.json"), "w"), indent=1)
+        json.dump(sorted(c["id"] for c in clean), open(os.path.join(out, "clean_only.json"), "w"), indent=1)
+        th = [e["hip_pitch_turn_rad"] for e in errs]
+        print(f"wrote {out}: {len(clips)} clips, {len(clean)} clean + {k} x {len(clean)} copies; hip turn "
+              f"{min(th):.3f} to {max(th):.3f} rad (median {np.median(th):.3f}); keypoint miss median "
+              f"{1000 * np.median([e['kp_miss_m'] for e in errs]):.1f} mm; signs {sign}")
+
+
+def verify_aliased_legs(lib_dir, lib, man, cl):
+    """v10a: kept clips are their clips_v10x clips (entry except index, arrays bit for bit); each clean train clip has
+    exactly k copies, identical to each other; a copy equals its clean clip in every array but ALIAS_KEYS, its
+    keypoints are the forward kinematics of the clean joints with the recorded hip turn, its contacts are swapped, and
+    the clean motion misses it by sigma / sqrt(2)."""
+    import make_library as ml
+    m, d = ml.load_model()
+    qadr = np.array([m.jnt_qposadr[m.actuator_trnid[i, 0]] for i in range(m.nu)])
+    base_dir = os.path.join(os.path.dirname(os.path.normpath(lib_dir)), man["edited_from"])
+    blib = np.load(os.path.join(base_dir, "library.npz"))
+    bman = json.load(open(os.path.join(base_dir, "manifest.json")))
+    B, home = {c["id"]: c for c in bman["clips"]}, home_keypoints(blib, bman)
+    by_id = {c["id"]: c for c in cl}
+    kept = [c for c in cl if c.get("generator") != "aliased_legs"]
+    for c in kept:
+        b = B[c["id"]]
+        assert {k: v for k, v in c.items() if k != "index"} == {k: v for k, v in b.items() if k != "index"}, c["id"]
+        for k in lib.files:
+            assert lib[k][c["index"]].tobytes() == blib[k][b["index"]].tobytes(), (c["id"], k)
+    assert {c["id"] for c in kept if c["split"] != "train"} == {i for i, b in B.items() if b["split"] != "train"}
+    al = [c for c in cl if c.get("generator") == "aliased_legs"]
+    k = man["aliased_legs"]["copies_per_clean"]
+    ntr = sum(1 for c in kept if c["split"] == "train")
+    assert ntr == 84 and len(al) == k * ntr
+    assert collections.Counter(c["derived_from"] for c in al) == {c["id"]: k for c in kept if c["split"] == "train"}
+    misses = []
+    for c in al:
+        e, i, j, n = c["alias_error"], c["index"], by_id[c["derived_from"]]["index"], c["length"]
+        for key in lib.files:
+            if key not in ALIAS_KEYS:
+                assert lib[key][i].tobytes() == lib[key][j].tobytes(), (c["id"], key)
+        if c["copy"] > 0:
+            first = by_id[c["id"].rsplit("__c", 1)[0] + "__c0"]["index"]
+            assert all(lib[key][i].tobytes() == lib[key][first].tobytes() for key in lib.files), c["id"]
+            continue
+        kp = legs_swung(m, d, qadr, lib["q"][j, :n].astype(np.float64), e["hip_pitch_turn_rad"], e["hip_pitch_sign"])
+        assert np.allclose(lib["keypts"][i, :n], kp, atol=1e-6) and not (lib["keypts"][i, n:] - lib["keypts"][j, n:]).any(), c["id"]
+        assert np.array_equal(lib["contacts"][i], lib["contacts"][j][:, ::-1]), c["id"]
+        miss = np.mean(np.linalg.norm(lib["keypts"][i, :n] - lib["keypts"][j, :n], axis=-1)) / kp_sigma(lib["keypts"][i, :n], home)
+        assert abs(miss - KP_PULL) < 0.01, (c["id"], miss)
+        misses.append(miss)
+    print(f"  {man['edited_from']}: {len(kept)} clips identical (entry + {len(lib.files)} arrays); {len(al)} copies "
+          f"({k} per clean train clip, identical) differ only in {', '.join(ALIAS_KEYS)} (keypoints = FK with the recorded "
+          f"hip turn, contacts swapped); clean motion misses each by {min(misses):.3f} to {max(misses):.3f} tolerances")
+
+
+def same_non_gait(lib_dir, ref_dir):
+    """v10x: every clip that is neither a gait / march clip nor a broken copy of one is identical to its ref_dir (v9x)
+    clip (manifest entry except index, and every array bit for bit)."""
+    lib, ref = np.load(os.path.join(lib_dir, "library.npz")), np.load(os.path.join(ref_dir, "library.npz"))
+    cl = json.load(open(os.path.join(lib_dir, "manifest.json")))["clips"]
+    R = {c["id"]: c for c in json.load(open(os.path.join(ref_dir, "manifest.json")))["clips"]}
+    by = {c["id"]: c for c in cl}
+    gait = lambda c: c.get("generator") == "gait" or (c.get("derived_from") and gait(by.get(c["derived_from"], R.get(c["derived_from"], {}))))  # noqa: E731
+    ng = [c for c in cl if not gait(c)]
+    missing = [c["id"] for c in ng if c["id"] not in R]
+    assert not missing, missing
+    for c in ng:
+        r = R[c["id"]]
+        assert {k: v for k, v in c.items() if k != "index"} == {k: v for k, v in r.items() if k != "index"}, c["id"]
+        for k in lib.files:
+            assert lib[k][c["index"]].tobytes() == ref[k][r["index"]].tobytes(), (c["id"], k)
+    by = {**R, **by}  # a reference clip's parent is looked up in the reference
+    assert sum(1 for c in R.values() if not gait(c)) == len(ng), "a non-gait clip of the reference is missing"
+    print(f"  {len(ng)} non-gait clips identical to {os.path.basename(os.path.normpath(ref_dir))} (entry + arrays); "
+          f"{len(cl) - len(ng)} gait clips regenerated")
+
+
 # ----------------------------------------------------------------------------------------------- verify and doc
 def verify(lib_dir):
     lib = np.load(os.path.join(lib_dir, "library.npz"))
@@ -1508,6 +1658,8 @@ def verify(lib_dir):
         return verify_signals(lib_dir, lib, man, cl)
     if man.get("aliased"):
         return verify_aliased(lib_dir, lib, man, cl)
+    if man.get("aliased_legs"):
+        return verify_aliased_legs(lib_dir, lib, man, cl)
     if man.get("extended_from"):  # v9x: every base clip unchanged (manifest entry and every array, bit for bit)
         base_dir = os.path.join(os.path.dirname(os.path.normpath(lib_dir)), man["extended_from"])
         blib = np.load(os.path.join(base_dir, "library.npz"))
@@ -1963,6 +2115,10 @@ def main():
     p.add_argument("--signals", metavar="V9X_DIR", help="v9v: clean train + one copy each with inconsistent signals")
     p.add_argument("--aliased", metavar="V9X_DIR", help="v9a: clean train + one copy each the policy cannot tell apart "
                    "that rewards other feet keypoints and contacts")
+    p.add_argument("--aliased-legs", metavar="V10X_DIR", help="v10a: clean train + k identical copies each whose keypoints "
+                   "are the legs swung forward and whose contacts are swapped (one --out per --doses k)")
+    p.add_argument("--doses", nargs="+", type=int, help="v10a: copies per clean train clip, one library each")
+    p.add_argument("--same-as", metavar="REF_DIR", help="with --verify: non-gait clips must equal this library's")
     p.add_argument("--gait-set", choices=sorted(GAIT_SETS), default="v9", help="gait generator settings (and library version)")
     a = p.parse_args()
     global STYLE_PRM, GAIT_COM, VER
@@ -1971,12 +2127,16 @@ def main():
         return write_signals(a.signals, *a.out)
     if a.aliased:
         return write_aliased(a.aliased, *a.out)
+    if a.aliased_legs:
+        return write_aliased_legs(a.aliased_legs, a.out, a.doses)
     if a.out and not a.contaminate:
         (a.out,) = a.out
     if a.presets:
         write_presets(*a.presets, ext=bool(a.extend_test))
     elif a.verify:
         verify(a.verify)
+        if a.same_as:
+            same_non_gait(a.verify, a.same_as)
         if a.doc:
             write_doc(a.verify, a.doc)
     else:
