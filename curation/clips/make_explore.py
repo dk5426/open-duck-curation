@@ -72,6 +72,11 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--lib", required=True)
     p.add_argument("--out", required=True)
+    p.add_argument("--levels", type=float, nargs="+", default=list(LEVELS))
+    p.add_argument("--per-cell", type=int, nargs=2, default=[PER_CELL, PER_CELL], metavar=("VERSIONS", "DIFFERENT"))
+    p.add_argument("--min-versions", type=int, help="accept version cells with at least this many clips (default: full)")
+    p.add_argument("--tries", type=int, default=400, help="draws per cell of different motions")
+    p.add_argument("--version", default="x1")
     a = p.parse_args()
     m, d = ml.load_model()
     qadr = np.array([m.jnt_qposadr[m.actuator_trnid[i, 0]] for i in range(m.nu)])
@@ -204,14 +209,15 @@ def main():
         rng = np.random.default_rng(0 if src == "versions" else 1)
         used = collections.Counter()
         for kind in KINDS:
-            for lv in LEVELS:
+            for lv in a.levels:
                 got = []
+                want = a.per_cell[src == "different"]
                 if src == "versions":
                     order = sorted(train, key=lambda c: (used[c["id"]], rng.random()))
                     cnt, made, skipped = collections.Counter(), {}, 0
                     for cap in (3, 99):  # at most 3 of a type per cell first; more of a type only to fill the cell
                         for c in order:
-                            if len(got) == PER_CELL or c["id"] in made or cnt[c["category"]] >= cap:
+                            if len(got) == want or c["id"] in made or cnt[c["category"]] >= cap:
                                 continue
                             x = make_version(c, kind, lv)
                             if not (x and ok(x, kind, lv)):
@@ -224,7 +230,7 @@ def main():
                             used[c["id"]] += 1
                 else:
                     tries = 0
-                    while len(got) < PER_CELL and tries < 400:
+                    while len(got) < want and tries < a.tries:
                         fam = list(FAMILIES)[tries % len(FAMILIES)]
                         tries += 1
                         rnd = dict(f=round(float(rng.uniform(0.3, 0.6)), 3), foot=int(rng.integers(2)),
@@ -234,7 +240,8 @@ def main():
                         if x and ok(x, kind, lv):
                             got.append((dict(category=fam), x))
                 g = f"{src}_{kind}_{lv}"
-                assert len(got) == PER_CELL, f"{g}: only {len(got)} of {PER_CELL} clips"
+                need = want if src == "different" or a.min_versions is None else a.min_versions
+                assert len(got) >= need, f"{g}: only {len(got)} of {want} clips"
                 groups[g] = []
                 for k, (c, x) in enumerate(got):
                     cid = f"{c.get('id', c['category'])}__{src[:3]}_{kind}_{lv}" + ("" if src == "versions" else f"_{k}")
@@ -246,7 +253,7 @@ def main():
                       f"{int(np.median([x['n'] for _, x in got])) if got else 0}")
     os.makedirs(a.out, exist_ok=True)
     np.savez_compressed(os.path.join(a.out, "library.npz"), **{k: np.stack(v) for k, v in rows.items()})
-    json.dump(dict({k: v for k, v in man.items() if k not in ("clips", "extended_from")}, version="x1", keypoint_set="v2",
+    json.dump(dict({k: v for k, v in man.items() if k not in ("clips", "extended_from")}, version=a.version, keypoint_set="v2",
                    edited_from=os.path.basename(os.path.normpath(a.lib)), clips=clips),
               open(os.path.join(a.out, "manifest.json"), "w"), indent=1, default=float)
     ids = {"A": groups["good"]}

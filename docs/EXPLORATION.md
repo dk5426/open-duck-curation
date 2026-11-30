@@ -19,3 +19,27 @@ scored checkpoints, against total steps and against the measured steps spent on 
 with falls and the body-velocity, height and tilt errors. Equal total steps shows what including impossible clips costs;
 equal practice on the good clips separates lost time from interference. One run each, so differences near the run-to-run
 noise (about 0.02 to 0.03 in e) are not readable.
+
+## X1b (2026-11-30): second seed, impossible clips without a clean twin, larger libraries
+
+Follow-ups of X1, 100M steps each (a prefix of the 200M schedule, 12 checkpoints of 3.6M to 97.3M steps scored), same
+learner and exam. Written after seed 0 of X1 was scored (A and V read, D not yet) and while seed 1 of A was being scored
+(not read); every other run below starts after this entry.
+
+- **Second seed:** A, V and D with seed 1. Two seeds show the size of the seed differences; they do not give an interval.
+- **Clean twin:** A42 = every second good train clip of each type (42 clips, 3 per type); V42 = A42 + the 84 impossible
+  versions of those 42; W42 = A42 + the 78 impossible versions of the other 42, whose clean originals are not trained on.
+  Seed 0. V42 - A42 is the effect of impossible clips beside their clean versions, W42 - A42 without them, and W42 against
+  A (84 clips, all clean) asks how much of a clean motion its impossible version can replace.
+- **Larger libraries:** `clips_x1b2`, the same good clips and exam (checked bit for bit) with impossible clips at six levels
+  (0.1, 0.15, 0.2, 0.25, 0.3, 0.4 rad): 324 versions (V) and 648 different motions (D), so the good clips are 21% and 11%
+  of the training list instead of 34%. Seed 0. Larger ones the same way if time allows. Of the 324 versions, 61 have a
+  near copy (joint rms below 0.02 rad) elsewhere in the set, because only 84 clips are the sources. Adding good clips would
+  be a different question and is not part of this.
+
+Main reading, fixed for X1 before any coverage number of A or V was computed: skill of a motion = the smallest of the
+part scores 1 - error / error of standing still (joints: e, floor 0.25; travel: position error, if the reference moves
+more than 0.05 m; turning: heading error, if it turns more than 0.2 rad), each clipped to [0, 1], times the share of
+rollouts that did not fall; coverage at t = share of motions with skill of at least t, averaged within a type and then
+over the 14 types; mean skill = the area under that curve. Also the worst type at 0.5, mean e, and falls. The contact
+pattern is not in it: a policy that never leaves the ground can count a hop as done.
