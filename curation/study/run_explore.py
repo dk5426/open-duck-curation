@@ -1,5 +1,5 @@
 """X1 (docs/EXPLORATION.md): A = good clips, V = good + impossible versions of them, D = good + impossible different
-motions; every checkpoint scored on the good val and test clips of clips_x1, and the share of training steps per group
+motions; checkpoints every 3.6M steps, READ of them scored on the good val and test clips of clips_x1, and the share of training steps per group
 at three checkpoints of V and D.
 
   OPENDUCK_ROOT=<dir> python3 run_explore.py --gpus 1 2
@@ -12,6 +12,12 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import run_study as rs  # noqa: E402
+
+
+NUM_EVALS = 57  # a checkpoint every 22 x 163,840 = 3.6M steps (Phase 1: 15, every 14.4M)
+# scored stages, in 3.6M-step units: dense early, where practice is scarce; i and 3i are both in it for i up to 18, so a
+# good-only run can be read beside a run with three times the steps
+READ = (1, 2, 3, 4, 6, 8, 9, 12, 16, 18, 24, 27, 36, 48, 54, 56)
 
 
 def checkpoints(run):
@@ -33,9 +39,10 @@ def main():
     S = rs.Scheduler(a.gpus)
     runs = {r: r for r in ("A", "V", "D")}
     names = [S.submit(f"x1_{r}_s0", a.steps, prio=0, seed=0, clips=os.path.join(lib, f"{ids}.json"),
-                      env={"CURATION_LIBRARY": lib, "TRACKING_OVERRIDES": json.dumps(rs.V4)}) for r, ids in runs.items()]
+                      env={"CURATION_LIBRARY": lib, "TRACKING_OVERRIDES": json.dumps(rs.V4),
+                           "PPO_OVERRIDES_JSON": json.dumps({"seed": 0, "num_evals": NUM_EVALS})}) for r, ids in runs.items()]
     S.wait_for(names)
-    jobs = [(r, s, ck) for r in runs for s, ck in checkpoints(f"x1_{r}_s0")]
+    jobs = [(r, s, ck) for r in runs for k, (s, ck) in enumerate(checkpoints(f"x1_{r}_s0"), 1) if k in READ]
 
     def env(g):
         return dict(os.environ, CUDA_VISIBLE_DEVICES=str(g), XLA_PYTHON_CLIENT_PREALLOCATE="false", CURATION_LIBRARY=lib)
@@ -54,7 +61,7 @@ def main():
         list(ex.map(worker, range(len(a.gpus))))
     for r in ("V", "D"):
         ck = checkpoints(f"x1_{r}_s0")
-        for st, c in (ck[0], ck[len(ck) // 2], ck[-1]):
+        for st, c in (ck[i - 1] for i in (1, 3, 9, 27, len(ck))):
             x = subprocess.run([rs.PY, os.path.join(rs.C, "curation/analysis/step_share.py"), "--ckpt", c, "--groups",
                                 os.path.join(lib, "groups.json"), "--out", os.path.join(OUT, f"share_{r}_{st}.json")], cwd=rs.PG,
                                env=dict(env(a.gpus[0]), CURATION_CLIPS=os.path.join(lib, f"{r}.json")), capture_output=True, text=True)
