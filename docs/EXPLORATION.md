@@ -216,3 +216,19 @@ Adam state in every arm).
   policy (is the policy needed), and at 50% against 84 (is the number needed). Three seeds show spread, not an interval; no threshold is set.
 - **Limits:** the exam motions (210) were used during development and are not a fresh exam; one library (kinematic impossibility only);
   the selection number (84) is known for five of the arms.
+
+## Development look (2026-11-30): types without labels
+
+Question: in an unlabelled human dataset there are no motion types, so what would "within type" mean? Not planned before, done on seed 0's
+14.4M scores (b2 V and D, the development data), no training. Each clip's error is compared with clips that are near it in a descriptor of its
+reference motion (kNN rank of the error, k = 10, 20, 40; k-means with 8, 14, 20 clusters and the within-cluster rank). Two
+descriptors were tried (18 settings per library, so a good one among them is not a result): *full* (joint spread and speed,
+travel, contacts) and *invariant* (which joints move and by what share, direction of travel and turning as shares, contact
+pattern; no absolute amplitude or speed, so a clip sped up or enlarged stays near its original).
+
+- V: invariant descriptor keeps 63 to 70 of the 84 good clips (labelled types: 69, raw error: 51); the full descriptor keeps 26 to 43, because the
+  impossible clips that are faster or larger then form their own groups and are kept in proportion.
+- D: the within-type rank on labels is useless (14 of 84 good clips, 10 is chance), because the impossible motions are families of
+  their own; with the invariant descriptor and 8 clusters 46, against 48 for the raw error. Within-type ranking cannot remove a whole
+  infeasible type, raw error can.
+- Not tested: a rule that combines both, other descriptors, unlabelled human data.
