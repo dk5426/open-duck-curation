@@ -49,7 +49,10 @@ def parts(q, lo, hi):
     """(range part, speed part) of the unavoidable error, rad."""
     rng = float(np.maximum(np.maximum(lo - q, q - hi), 0.0).max())
     s = 0.0
+    span = float(np.ptp(q, axis=0).max())
     for k in range(1, len(q)):
+        if V_MAX * k / ml.FPS >= span:  # no pair further apart can exceed what a command covers
+            break
         s = max(s, float((np.abs(q[k:] - q[:-k]) - V_MAX * k / ml.FPS).max()) / 2)
     return rng, max(s, 0.0)
 
