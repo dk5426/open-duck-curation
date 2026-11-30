@@ -29,6 +29,12 @@ learner and exam. Written after seed 0 of X1 was scored (A and V read, D not yet
 - **Second seed:** A, V and D with seed 1. Two seeds show the size of the seed differences; they do not give an interval.
 - **Clean twin:** A42 = every second good train clip of each type (42 clips, 3 per type); V42 = A42 + the 84 impossible
   versions of those 42; W42 = A42 + the 78 impossible versions of the other 42, whose clean originals are not trained on.
+  (Found 30 Nov, after scoring: the clip names list the two speeds of a motion next to each other, so "every second clip"
+  split ten types cleanly by gait or speed. A42 kept the gentle walks, side steps and turns, the normal marches, the fast
+  crouches, bows and head moves and the half-speed sways, and dropped the other speed; hop, dance, headbang and twist were
+  mixed, stomp and kick have one clip each, of which A42 kept the kick. So W42 adds impossible versions of the other speed.
+  The 1 Hz sways were dropped, and A42 and V42 fall on fast sways of the exam. V42 - A42 compares like with like; the
+  reading of W42, and of A42 against A, has to carry this.)
   Seed 0. V42 - A42 is the effect of impossible clips beside their clean versions, W42 - A42 without them, and W42 against
   A (84 clips, all clean) asks how much of a clean motion its impossible version can replace.
 - **Larger libraries:** `clips_x1b2`, the same good clips and exam (checked bit for bit) with impossible clips at six levels
