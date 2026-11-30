@@ -351,3 +351,29 @@ run; pushes 0.3 / 0.6 m/s and friction × 0.6 at 55% and full; 10 rollouts per c
   k = 7 arm with separable copies (the same keypoint and contact errors, with an observation that tells them apart),
   which tests whether aliasing is what makes them harmful; seed replicates (seeds 1 and 2) of v10 clean and the dose
   nearest the bar; and pipeline v4 reruns of whichever comparisons the write-up rests on.
+- 2026-11-29c, corrections to 2026-11-29 and 2026-11-29b, written before the k = 3 and k = 7 results and with the v10
+  clean and k = 1 evaluations still unopened. The earlier text is left as written; where they differ, this one holds.
+  - **Level.** 2026-11-29b restated the follow-ups at 95%; the study's level is 97.5%. At 97.5% with seed noise, two
+    harm tests do not exclude 0.10: 23% broken (+0.043, upper 0.102) and the 25M-step budget (+0.021, upper 0.107).
+    "Every single-seed harm test keeps its verdict" is withdrawn for those two: they stay "tolerated" under the
+    pre-registered point rule, and are inconclusive as a bound. The knee row compares two clean sets and is not a
+    harm test. `recheck.py` and `recheck.json` now report both levels, and the verdict uses 97.5%. The dose ladder's
+    trend test keeps the 95% level it was registered with; 97.5% will be reported beside it.
+  - **Falls and height.** "No hidden harm in any follow-up" is withdrawn. Falls changed by +20 of 420 (23% broken,
+    97.5% clip bootstrap [0, +52], at the edge of noise) and +29 of 420 (systematic, [-12, +79], not distinguishable
+    from noise). These intervals leave out seed noise. Height error was not recorded for the signal test, which altered
+    height, and its velocity error was measured at the IMU site, so that test's base motion is not cleared.
+  - **Bugs.** "No bug touches a reported comparison" is too strong. The reset angular velocity, the velocity point and
+    the reset sampling affected every run alike, so they do not favour an arm by construction, but they could change
+    how much a contamination hurts. Only reruns would show it.
+  - **Velocity error.** The single start quoted in `PIPELINE.md` was picked for large roll and pitch rates and mixed
+    two fixes. Measured over the clean v10x clips, the mean error per type is at most 0.002 m/s for nine of the 14
+    types, 0.008 for bow, and 0.024 to 0.063 for walk and turn, dance, turn in place and twist.
+  - **v10 gaits.** The ZMP check flags 61% of v10x walking frames (median clip), against 62% for v9x and 42% upstream.
+    44 of 115 v9x clips have a knee crossing 0, and 0 of v10x. The bit-for-bit check failed first on broken copies
+    made from walking clips; it was narrowed to exclude them, which 2026-11-29 did not foresee.
+  - **Mid-ladder changes.** The env file and `eval_clips.py` were edited while k = 3 and k = 7 trained. Those two runs
+    started before the edits, but they are evaluated with the new files, while clean and k = 1 were evaluated with the
+    old ones. The old evaluator outputs matched on 3 val clips x 2 rollouts, and the env with the switches off matched
+    on reward and state over 120 steps x 6 envs (CPU). All four checkpoints can be re-scored with one version.
+  - **Not decided.** The three-seed rule in `PIPELINE.md` was not the owner's decision and is now marked as proposed.

@@ -1,8 +1,8 @@
 # Pipeline v4: how we train, evaluate and curate
 
 This is the final pipeline after the method audit of 2026-11-29 (PREREG v3 amendment 2026-11-29b). It is the earlier
-pipeline (v3) with three environment bugs fixed, a fall-safe selection score, a robot-relative push test and stricter
-statistics. Every result before this date ran on v3, and v3 stays reproducible: each correction is a switch, and all
+pipeline (v3) with three environment fixes (two bugs and the reset sampling), a fall-safe selection score, a robot-relative push
+test and stricter statistics. Corrected 2026-11-29c (PREREG v3); no training run has used v4 yet. Every result before this date ran on v3, and v3 stays reproducible: each correction is a switch, and all
 switches off give exactly the old environment (checked: identical rewards and states over 120 steps × 6 envs).
 
 ## 1. Clips
@@ -15,7 +15,8 @@ switches off give exactly the old environment (checked: identical rewards and st
 | Contaminated libraries | `make_v9.py --contaminate / --systematic / --signals / --aliased / --aliased-legs` | `--verify` checks every copy against its clean clip, bit for bit |
 
 The ZMP balance check flags 42% of the frames of the upstream walking clips the real robot learned from, so it is not
-used to judge walking clips.
+used to judge walking clips. (It flags 61% of v10x's walking frames at the median clip, against 62% for v9x and 42%
+upstream, so v10 is not better by this measure.)
 
 ## 2. Training
 
@@ -35,8 +36,8 @@ them in `learner.json` and `eval_clips.py` applies them):
 
 | Switch | Bug in v3 | Measured |
 |---|---|---|
-| `fixes.reset_angvel_body` | reset wrote the reference's body-frame angular velocity after rotating it into the world frame; MuJoCo's free joint reads it in the body frame, so roll and pitch rates were mixed by the random yaw | sample start: reference (−0.166, 0.041, −0.650) rad/s, v3 set (−0.063, −0.154, −0.651), v4 sets the reference |
-| `fixes.vel_at_base` | the velocity reward and observation used the IMU site, 8 cm from the base origin where the reference velocity is measured, adding ω × r on every turn and sway | same start, robot exactly on the reference: v3 read 0.123 m/s lateral against the reference's 0.068 (error 0.055, the reward's tolerance is 0.08); v4 reads 0.068 |
+| `fixes.reset_angvel_body` | reset wrote the reference's body-frame angular velocity after rotating it into the world frame; MuJoCo's free joint reads it in the body frame, so roll and pitch rates were mixed by the random yaw | one start, picked for its large roll and pitch rates (not typical): reference (−0.166, 0.041, −0.650) rad/s, v3 set (−0.063, −0.154, −0.651), v4 sets the reference |
+| `fixes.vel_at_base` | the velocity reward and observation used the IMU site, 8 cm from the base origin where the reference velocity is measured, adding ω × r on every turn and sway | horizontal size of ω × r on the clean v10x clips, mean per type: twist 0.063, turn in place 0.037, dance 0.030, walk and turn 0.024, bow 0.008 m/s, at most 0.002 for the rest (the reward's tolerance is 0.08) |
 | `fixes.resample_on_reset` | the auto-reset wrapper replays an episode's first state, so each env kept one clip, start frame and yaw until the next full reset (15 draws per env per run) | test, 6 envs × 120 steps: 20 distinct (clip, start) pairs against 6 |
 
 ## 3. Evaluation (`curation/eval/eval_clips.py`)
@@ -62,7 +63,8 @@ Every clip from frame 0, 10 rollouts, deterministic actions, final checkpoint, d
 
 ## 5. Statistics rules
 
-- A primary claim needs three seeds per arm; the interval resamples clips and seeds (`compare_conditions.boot_ci`).
+- Proposed, not adopted (owner's decision pending): three seeds per arm for a primary claim, with clips and seeds
+  resampled (`compare_conditions.boot_ci`). Until then, one seed per condition with the interval below.
 - A single-seed result is reported with the seed-aware interval: clip-bootstrap variance plus 2 σ_seed², σ_seed from
   Phase 1 (`curation/analysis/recheck.py`: val 0.0139, test 0.0069).
 - A dose design is judged by the slope across doses with the same two noise sources (`v10_trend.py`), not by one arm.

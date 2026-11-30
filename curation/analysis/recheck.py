@@ -2,7 +2,8 @@
 
 1. Seed noise. Phase 1 ran every condition at seeds 0-2. The spread of a condition's mean e across seeds, pooled over
    conditions, estimates sigma_seed; a difference of two single-seed runs carries 2 sigma_seed^2 of variance on top of
-   the clip-bootstrap variance. Every single-seed follow-up is restated with both, as a 95% interval and a verdict:
+   the clip-bootstrap variance. Every single-seed follow-up is restated with both, at 95% and at the
+   study's 97.5% (the verdict uses 97.5%; corrected 2026-11-29c, it used 95%), with a fall-count bootstrap:
    "below bar" (upper < HARM), "at or above bar" (lower >= HARM) or "inconclusive".
 2. Base components. e sees only joint angles (keypoints are base-frame FK), so each follow-up also reports the change
    in falls, body velocity error, yaw-rate error, height error, tilt and drift, from the same files.
@@ -23,7 +24,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "study"))
 R = os.path.join(HERE, "..", "..", "results", "cv9")
-HARM, E_FAIL, Z95 = 0.10, 3.0, 1.959964
+HARM, E_FAIL, Z95, Z975 = 0.10, 3.0, 1.959964, 2.241403  # Z975: the study's own 97.5% level
 PHASE1 = ("full", "curated_f55", "curatedtn_f55", "kinematic_f55", "random_f55")
 FINAL = 201850880  # Phase 1 final checkpoint step (val_ckpts/<cond>_s<k>_<step>.json)
 COMPONENTS = ("falls", "lin_vel", "yaw_rate", "height_err", "tilt_err", "pos_err", "yaw_err", "legs_rms", "keypoints")
@@ -75,7 +76,10 @@ def restate(sd):
         se_clip = d.std(ddof=1) / len(d) ** 0.5
         se = (se_clip ** 2 + 2 * sd[split] ** 2) ** 0.5
         lo, hi = d.mean() - Z95 * se, d.mean() + Z95 * se
-        verdict = "below bar" if hi < HARM else "at or above bar" if lo >= HARM else "inconclusive"
+        lo9, hi9 = d.mean() - Z975 * se, d.mean() + Z975 * se
+        f = np.array([a[i]["falls"] - b[i]["falls"] for i in ids])
+        fb = f[np.random.default_rng(0).integers(0, len(f), (10_000, len(f)))].sum(1)
+        verdict = "below bar" if hi9 < HARM else "at or above bar" if lo9 >= HARM else "inconclusive"
         comp = {}
         for k in COMPONENTS:
             x = [a[i][k] - b[i][k] for i in ids if np.isfinite(a[i].get(k, np.nan)) and np.isfinite(b[i].get(k, np.nan))]
@@ -83,7 +87,10 @@ def restate(sd):
         out.append(dict(test=name, split=split, clips=len(ids), diff=round(float(d.mean()), 4),
                         se_clip=round(float(se_clip), 4), se_total=round(float(se), 4),
                         ci95=[round(float(lo), 4), round(float(hi), 4)],
-                        verdict=None if name.startswith("aliascur") else verdict, components=comp))
+                        ci97_5=[round(float(lo9), 4), round(float(hi9), 4)],
+                        falls_ci97_5=[int(np.percentile(fb, 1.25)), int(np.percentile(fb, 98.75))],
+                        # knee compares two clean sets and aliascur two selectors: not harm tests against HARM
+                        verdict=None if name.startswith(("aliascur", "knee")) else verdict, components=comp))
     return out
 
 
@@ -135,11 +142,11 @@ def main():
     json.dump(res, open(a.out, "w"), indent=1)
     print(f"seed noise: val sigma {sd['val']:.4f} (single-seed diff sd {sd['val'] * 2 ** 0.5:.4f}), "
           f"test sigma {sd['test']:.4f}")
-    print(f"{'test':32s} {'split':5s} {'diff':>7s} {'95% CI (clip + seed)':>22s}  verdict       "
+    print(f"{'test':32s} {'split':5s} {'diff':>7s} {'97.5% CI (clip + seed)':>22s}  verdict       "
           f"d_falls d_linvel d_height d_tilt")
     for r in res["followups"]:
         c = r["components"]
-        print(f"{r['test']:32s} {r['split']:5s} {r['diff']:+7.3f} [{r['ci95'][0]:+.3f}, {r['ci95'][1]:+.3f}]  "
+        print(f"{r['test']:32s} {r['split']:5s} {r['diff']:+7.3f} [{r['ci97_5'][0]:+.3f}, {r['ci97_5'][1]:+.3f}]  "
               f"{str(r['verdict']):13s} {c['falls']:+5.0f} {c['lin_vel']:+8.4f} {c['height_err']:+8.4f} {c['tilt_err']:+7.4f}")
     mr = res["monotone_rerank"]
     print("never-falling train clips with score_v3 > E_FAIL:", {k: len(v) for k, v in mr["never_falling_clips_over_E_FAIL"].items()})
