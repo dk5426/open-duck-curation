@@ -105,3 +105,37 @@ checkpoints was computed (their exam results are known, see X1b).
   checkpoint. No pass bar. The result decides whether a fine-tuning pilot is worth running.
 - **Known limits:** in D the type gives the label away (the impossible motions are six families without good clips), so the
   within-type score is only read on V. V's impossible versions are uneven over the types (hop 6, twist 40). One seed.
+
+### Observations of X2, step 1 (30 Nov)
+
+One seed, one library (b2), 14 scorings. AUC = chance that an impossible clip scores worse than a good one. "Kept" = good clips
+among the 84 best scored (random: 17 on V, 10 on D).
+
+| | V AUC | V kept | V types without a good clip | D AUC | D kept | D types without a good clip |
+|---|---|---|---|---|---|---|
+| no policy (zero action), raw e | 0.908 | 54 | 0 | 0.961 | 60 | 0 |
+| 3.6M, raw e | 0.941 | 62 | 0 | 0.951 | 53 | 1 |
+| 7.2M, raw e | 0.923 | 57 | 0 | 0.957 | 55 | 1 |
+| 14.4M, raw e | 0.922 | 51 | 4 | 0.946 | 48 | 2 |
+| 28.8M, raw e | 0.922 | 50 | 5 | 0.959 | 48 | 3 |
+| no policy, e within type | 0.943 | 62 | 0 | - | - | - |
+| 3.6M / 7.2M / 14.4M / 28.8M, within type | 0.947 / 0.955 / 0.971 / 0.970 | 64 / 64 / 69 / 69 | 0 | - | - | - |
+| 14.4M / 28.8M, progress | 0.769 / 0.892 | 44 / 47 | 5 / 5 | 0.858 / 0.936 | 30 / 45 | 6 / 5 |
+| 14.4M / 28.8M, score_v2 | 0.746 / 0.771 | 49 / 51 | 5 / 5 | 0.839 / 0.862 | 43 / 46 | 6 / 5 |
+
+- **No policy is enough for most of it.** Playing the reference open loop gives a raw AUC of 0.91 (V) and 0.96 (D). On D it keeps
+  more good clips (60) than any policy checkpoint (48 to 55); on V only the barely trained 3.6M and 7.2M policies keep more (62 and 57 against 54).
+- **More training does not improve raw e as a selector.** It falls from 62 to 50 kept on V, and by 14.4M no good side step or
+  walk is among the 84 (their e, 0.6 to 0.7, is above that of many impossible in-place clips).
+- **Comparing within the type removes that.** The 14.4M within-type score keeps 69 of 84; 70 is the most this rule can keep on V, because
+  it keeps about the same share of every type while the share of good clips differs by type. The no-policy version keeps 62, the loss being
+  mostly headbang (1 of 6). Over the types the AUC rises from 0.968 (no policy) to 0.997 (14.4M).
+- **Progress and score_v2 have a lower AUC** than raw e at every checkpoint (score_v2 keeps 48 to 51 good clips on V, about
+  as many as raw e from 10.8M on, but loses five types at all of them).
+- **The mild level is the hard one.** AUC at U = 0.1: 0.73 to 0.82 for raw e on V, 0.79 to 0.90 within type, 0.86 to 0.89 for raw e on D.
+- **Keeping half the list throws away at most 2% of the good clips** for raw e, so a cautious cut loses little but keeps many
+  impossible clips.
+- The earliest moment by the rule in the entry is 3.6M for raw e and 7.2M for within type on V; progress and score_v2 only 28.8M.
+- Limits as in the entry: U (and the type label on D) is perfect by construction; the impossible clips here are all joint-range or
+  joint-speed ones, which open-loop playback and U see directly. Whether a trained policy finds balance or contact
+  problems that open-loop playback cannot was not tested.
