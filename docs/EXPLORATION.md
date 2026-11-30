@@ -188,3 +188,12 @@ identical to the parent; only the Adam state is new), and "everything" tracks b2
   never reach it.
 - Limits: one seed, one parent, one library; the number of clips kept (84) is the true number of good clips, which is not known in
   practice; the impossibility is kinematic, where the free selection is a fair competitor of the policy; only 64.9M total steps.
+
+## X2, pilot seed 1 (2026-11-30): the same procedure from a new parent
+
+Written before any run of it starts; seed 0 of the pilot (above) is known. The parent is trained again from scratch with seed 1 on the 408
+b2 V clips to 14.4M steps (same settings and checkpoint spacing, so it is a prefix of a 100M run), its training clips are scored as in
+step 1, and the lists are made from its own scores. Arms: Everything, within type (14.4M policy), within type (no policy; the same list
+as in seed 0 since it does not depend on the parent) and raw error (14.4M policy), continued to 64.9M total steps. Perfect, Random and an
+arm that keeps 50% are not run. Reported as it comes: the number of good clips in each list, skill at 28.8, 43.3 and 64.9M and steps to 0.9
+coverage, next to seed 0. Two seeds show the size of the differences between runs; they do not give an interval.
