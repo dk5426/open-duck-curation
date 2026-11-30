@@ -377,3 +377,21 @@ run; pushes 0.3 / 0.6 m/s and friction × 0.6 at 55% and full; 10 rollouts per c
     old ones. The old evaluator outputs matched on 3 val clips x 2 rollouts, and the env with the switches off matched
     on reward and state over 120 steps x 6 envs (CPU). All four checkpoints can be re-scored with one version.
   - **Not decided.** The three-seed rule in `PIPELINE.md` was not the owner's decision and is now marked as proposed.
+- 2026-11-29d, gradient alignment (owner's decision), written before its library or any gradient is computed. It is a
+  diagnostic on existing policies, not a training run. **Question:** to first order, a training step on clip group c
+  changes the exam by step size x <g_c, g_exam>, where g is the PPO policy gradient. Do motions the robot cannot follow
+  push against the exam (negative product), help it (positive) or neither? **Policy:** the v10 clean run (84 good clips)
+  at its checkpoints nearest 14M, 43M, 101M and 202M steps. The gradient of a converged policy is near zero, so the
+  early checkpoints carry the answer. **Exam:** the 42 val clips of `clips_v10x`. **Groups:** the good train clips in
+  two random halves (positive control, seed 0); the 22 broken clips of `clips_v10x`; the 84 aliased copies of
+  `clips_v10a1` (negative control: adding them is known to hurt); the good train clips played 1.5, 2 and 3 times faster
+  (correct motions, harder by a known amount; scratch library, joints and base resampled, velocities recomputed).
+  **Estimate:** stochastic rollouts of 60 steps from random start frames, no domain randomisation, GAE (gamma 0.97,
+  lambda 0.95) with the run's critic, gradient of mean log-probability x advantage over the policy parameters; 16
+  independent batches of 1,024 rollouts per group. **Reported:** the product <g_c, g_exam> / |g_exam|, divided by the
+  same for the good train clips, the cosine, and 97.5% intervals from resampling batches of both sides. **Reading:** a
+  group pushes against the exam if its interval is below 0 at two or more checkpoints. **Validity:** both halves of the
+  good clips must be positive at the 14M or 43M checkpoint, and the aliased copies must be below the good clips there;
+  otherwise the method is judged too noisy and nothing is concluded. **Limits:** first order; plain gradient (training
+  uses Adam, clipped steps and normalised advantages); the critic never saw the new groups; one run. **Prediction:**
+  faster clips at 1.5x positive, at 3x near zero; the aliased copies negative once the policy tracks well.
