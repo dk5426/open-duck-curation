@@ -160,3 +160,31 @@ arm after 14M steps) is not read, and nothing is claimed beyond this library.
   Everything, curating at 14.4M is pointless whatever the score. Perfect against A from scratch shows the cost of the first 14.4M
   steps on everything.
 - **Limits:** one library, one parent, one seed, only joint-range and joint-speed impossibility; U is perfect here.
+
+### Observations of the X2 pilot (30 Nov)
+
+Six arms, one seed, all restarted from the same parent (b2 V at 14.4M). The restart is exact (policy, value network and normaliser
+identical to the parent; only the Adam state is new), and "everything" tracks b2 V from scratch to within 0.015 in mean skill
+(0.001 to 0.015 at the steps they share).
+
+| | skill at 28.8M | 43.3M | 64.9M | total steps to 0.9 coverage | to skill 0.7 |
+|---|---|---|---|---|---|
+| Everything | 0.596 | 0.669 | 0.734 | 59.0M | 50.2M |
+| Perfect | 0.656 | 0.762 | 0.814 | 34.8M | 33.3M |
+| Within type, 14.4M policy | 0.656 | 0.776 | 0.813 | 34.7M | 33.0M |
+| Within type, no policy | 0.662 | 0.756 | 0.798 | 37.1M | 34.0M |
+| Raw error, 14.4M policy | 0.546 | 0.576 | 0.580 | not by 64.9M | not |
+| Random | 0.530 | 0.585 | 0.638 | not by 64.9M | not |
+| (A from scratch, seeds 0 / 1) | 0.689 / 0.702 | 0.793 / 0.784 | 0.812 / 0.812 | 31.0 / 31.4M | 29.8 / 28.7M |
+
+- **Within-type selection by the 14.4M policy is as good as the perfect selection** here (34.7 and 34.8M to 0.9 coverage; skill within
+  0.020 at every scored step, not readable). It saves 24M of 59M total steps, counted from 0 including the 14.4M.
+- **The free selection (no policy) saves about as much** (37.1M), a little less: it is behind Perfect by 0.016 at 64.9M (at most 0.017), mostly on headbang (0.53
+  against 0.67), the type where it kept only 1 of 6 good clips. The difference is within what one seed can show.
+- **Raw error selection is worse than everything and, at the end, worse than random** (0.580 against 0.734 and 0.638 at 64.9M). It left
+  out every walk and side step and kept one turn; at 64.9M their skill is 0.11 to 0.20. It is below random from 43.3M on.
+- **The perfect selection did not beat training on everything by much at 18M (+0.011) and by 0.06 to 0.10 from 21.6M on.**
+- The saving of perfect or within-type selection is also shown as skill, not only as steps to 0.9 coverage, because raw and random
+  never reach it.
+- Limits: one seed, one parent, one library; the number of clips kept (84) is the true number of good clips, which is not known in
+  practice; the impossibility is kinematic, where the free selection is a fair competitor of the policy; only 64.9M total steps.
