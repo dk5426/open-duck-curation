@@ -33,6 +33,7 @@ from make_infeasible import arrays  # noqa: E402
 
 V_MAX = 5.24  # rad/s: the env's joint-target rate limit
 KINDS, LEVELS, PER_CELL = ("fast", "big", "both"), (0.1, 0.2, 0.4), 18
+MIN_FRAMES = 25  # a time-compressed version keeps at least half a second
 TOL = 0.1  # a clip is kept if each part it should have is within 10% of its level
 # joint-space families (14 joints: left leg, head, right leg), soles kept parallel in the sagittal plane; none is a good type
 FAMILIES = {
@@ -127,14 +128,16 @@ def main():
     def make_version(c, kind, lv):
         spd = lambda s, g: parts(version(c, s, g)[0], lo, hi)[1]  # noqa: E731
         rgn = lambda g: parts(version(c, 1.0, g)[0], lo, hi)[0]  # noqa: E731
-        g = 1.0 if kind == "fast" else bisect(rgn, 1.0, 12.0, lv)
+        g = (max(1.0, 0.98 * (bisect(rgn, 1.0, 12.0, 0.005) or 1.0)) if kind == "fast" else bisect(rgn, 1.0, 12.0, lv))
         if g is None:
             return None
-        s = 1.0 if kind == "big" else bisect(lambda x: spd(x, g), 1.0, 6.0, lv)
-        if s is None:
-            return None
+        s = 1.0
+        if kind != "big":  # resampling makes the speed part rise unevenly with s: first grid point within TOL of the level
+            s = next((x for x in np.arange(1.0, 8.01, 0.05) if abs(spd(x, g) - lv) <= TOL * lv), None)
+            if s is None:
+                return None
         q, pos, quat, con, N = version(c, s, g)
-        if N < 25:
+        if N < MIN_FRAMES:
             return None
         pos[:, 2] = ml.grounded_height(m, d, qadr, q, quat, con)
         return dict(q=q, pos=pos, quat=quat, con=con, n=N, prm={"speed_factor": round(s, 3), "size_factor": round(g, 3)})
@@ -205,12 +208,17 @@ def main():
                 got = []
                 if src == "versions":
                     order = sorted(train, key=lambda c: (used[c["id"]], rng.random()))
-                    cnt = collections.Counter()
-                    for c in order:  # at most 3 of a type per cell first, so the cell is not one type
-                        if len(got) == PER_CELL or cnt[c["category"]] >= 3:
-                            continue
-                        x = make_version(c, kind, lv)
-                        if x and ok(x, kind, lv):
+                    cnt, made, skipped = collections.Counter(), {}, 0
+                    for cap in (3, 99):  # at most 3 of a type per cell first; more of a type only to fill the cell
+                        for c in order:
+                            if len(got) == PER_CELL or c["id"] in made or cnt[c["category"]] >= cap:
+                                continue
+                            x = make_version(c, kind, lv)
+                            if not (x and ok(x, kind, lv)):
+                                made[c["id"]] = None
+                                skipped += 1
+                                continue
+                            made[c["id"]] = x
                             got.append((c, x))
                             cnt[c["category"]] += 1
                             used[c["id"]] += 1
@@ -226,6 +234,7 @@ def main():
                         if x and ok(x, kind, lv):
                             got.append((dict(category=fam), x))
                 g = f"{src}_{kind}_{lv}"
+                assert len(got) == PER_CELL, f"{g}: only {len(got)} of {PER_CELL} clips"
                 groups[g] = []
                 for k, (c, x) in enumerate(got):
                     cid = f"{c.get('id', c['category'])}__{src[:3]}_{kind}_{lv}" + ("" if src == "versions" else f"_{k}")
