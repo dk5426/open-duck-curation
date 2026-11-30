@@ -37,7 +37,7 @@ learner and exam. Written after seed 0 of X1 was scored (A and V read, D not yet
   near copy (joint rms below 0.02 rad) elsewhere in the set, because only 84 clips are the sources. Adding good clips would
   be a different question and is not part of this.
 
-Main reading, fixed for X1 before any coverage number of A or V was computed: skill of a motion = the smallest of the
+Main reading, fixed for X1 before any coverage number of A or V was computed, after their early mean and per-type e had been seen: skill of a motion = the smallest of the
 part scores 1 - error / error of standing still (joints: e, floor 0.25; travel: position error, if the reference moves
 more than 0.05 m; turning: heading error, if it turns more than 0.2 rad), each clipped to [0, 1], times the share of
 rollouts that did not fall; coverage at t = share of motions with skill of at least t, averaged within a type and then
