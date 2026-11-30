@@ -36,6 +36,15 @@ CLIP_S = 4.0
 KEYPOINTS = [("site", "left_foot"), ("site", "right_foot"), ("body", "knee_and_ankle_assembly"),
              ("body", "knee_and_ankle_assembly_3"), ("body", "head_assembly")]
 KEYPOINT_NAMES = ["left_foot", "right_foot", "left_knee", "right_knee", "head"]
+# v1 = KEYPOINTS: its "knees" lie on the hip-pitch axes and its head point ignores head roll (found 2026-11-29; every
+# library up to v10 uses it). v2 = the knee axes and a head point 60 mm to the side. The manifest's "keypoint_set" says
+# which one a library holds (default v1), and the tracking env reads it. Same sets as tracking.KEYPOINT_SETS.
+KEYPOINT_SETS = {
+    "v1": [(k, n, (0.0, 0.0, 0.0)) for k, n in KEYPOINTS],
+    "v2": [("site", "left_foot", (0.0, 0.0, 0.0)), ("site", "right_foot", (0.0, 0.0, 0.0)),
+           ("body", "knee_and_ankle_assembly_2", (0.0, 0.0, 0.0)), ("body", "knee_and_ankle_assembly_4", (0.0, 0.0, 0.0)),
+           ("body", "head_assembly", (0.0, 0.06, 0.0))],
+}
 SERVO_MAX_SPEED = 4.7  # rad/s: STS3215 7.4 V no-load 0.222 s / 60 deg (datasheet); measured peak on the robot ~4 rad/s
 
 # Gait sources come from curation/clips/gen_gaits.sh (Placo, joint-limit-respecting settings): one SOURCE per walking
@@ -99,7 +108,7 @@ def body_velocities(pos, quat):
     return lin, ang
 
 
-def keypoints(m, d, qadr, q):
+def keypoints(m, d, qadr, q, kp_set="v1"):
     out = np.zeros((len(q), len(KEYPOINTS), 3))
     for k, qk in enumerate(q):
         d.qpos[:] = m.keyframe("home").qpos
@@ -107,8 +116,12 @@ def keypoints(m, d, qadr, q):
         d.qpos[3:7] = [1, 0, 0, 0]
         d.qpos[qadr] = qk
         mujoco.mj_kinematics(m, d)
-        for i, (kind, name) in enumerate(KEYPOINTS):
-            out[k, i] = d.site_xpos[m.site(name).id] if kind == "site" else d.xpos[m.body(name).id]
+        for i, (kind, name, off) in enumerate(KEYPOINT_SETS[kp_set]):
+            if kind == "site":
+                out[k, i] = d.site_xpos[m.site(name).id]
+            else:
+                b = m.body(name).id
+                out[k, i] = d.xpos[b] + (d.xmat[b].reshape(3, 3) @ np.array(off) if any(off) else 0.0)
     return out
 
 

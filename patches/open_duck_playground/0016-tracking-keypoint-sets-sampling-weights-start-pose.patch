@@ -1,0 +1,122 @@
+From 249b02007010072883307c9c03d0a681e9774a54 Mon Sep 17 00:00:00 2001
+From: Dhawal Kabra <dk5426@nyu.edu>
+Date: Sun, 29 Nov 2026 22:24:59 -0500
+Subject: [PATCH] tracking: keypoint sets chosen by the library, per-clip
+ sampling weights, start pose clipped to the joint range (defaults unchanged)
+
+---
+ playground/open_duck_mini_v2/tracking.py | 49 ++++++++++++++++++++----
+ 1 file changed, 42 insertions(+), 7 deletions(-)
+
+diff --git a/playground/open_duck_mini_v2/tracking.py b/playground/open_duck_mini_v2/tracking.py
+index 2b90d9c..64229ef 100644
+--- a/playground/open_duck_mini_v2/tracking.py
++++ b/playground/open_duck_mini_v2/tracking.py
+@@ -40,6 +40,15 @@ LIBRARY_DIR = os.environ.get("CURATION_LIBRARY", "../open-duck-curation/data/cli
+ KNEE_LIMIT = 1.66  # rad: the URDF/MJCF say 1.57, the real knee reached 1.66 in robot logs (owner decision 2026-11-09)
+ KEYPOINTS = [("site", "left_foot"), ("site", "right_foot"), ("body", "knee_and_ankle_assembly"),
+              ("body", "knee_and_ankle_assembly_3"), ("body", "head_assembly")]
++# Keypoint sets, chosen by the library's manifest ("keypoint_set", default v1, so older libraries keep their keypoints).
++# v1 (above): its "knees" lie on the hip-pitch axes and its head point ignores head roll. v2: the bodies whose origins lie
++# on the knee axes, and a head point 60 mm to the side, which every neck and head joint moves. Entries: kind, name, offset.
++KEYPOINT_SETS = {
++    "v1": [(k, n, (0.0, 0.0, 0.0)) for k, n in KEYPOINTS],
++    "v2": [("site", "left_foot", (0.0, 0.0, 0.0)), ("site", "right_foot", (0.0, 0.0, 0.0)),
++           ("body", "knee_and_ankle_assembly_2", (0.0, 0.0, 0.0)), ("body", "knee_and_ankle_assembly_4", (0.0, 0.0, 0.0)),
++           ("body", "head_assembly", (0.0, 0.06, 0.0))],
++}
+ PREVIEW = (5, 10, 20)
+ LEGS = np.r_[0:5, 9:14]
+ HEAD = np.r_[5:9]
+@@ -72,7 +81,8 @@ def default_config() -> config_dict.ConfigDict:
+         #     velocity is measured at (it used the IMU site, 8 cm away, which adds w x r on turns).
+         #   resample_on_reset: every episode draws a new clip, start frame and yaw (the auto-reset wrapper otherwise
+         #     replays the episode's first state, so an env keeps one start until the next full reset).
+-        fixes=config_dict.create(reset_angvel_body=False, vel_at_base=False, resample_on_reset=False),
++        fixes=config_dict.create(reset_angvel_body=False, vel_at_base=False, resample_on_reset=False,
++                                 reset_in_range=False),  # start pose clipped to the joint range (impossible clips)
+         rsi_tail=60,            # never start in the last 60 frames
+         terminate_tilt=0.6,     # end the episode when gravity's body-z component drops below this (~53 deg)
+         terminate_height=0.08,  # ... or when the base is this far from the reference height (m)
+@@ -171,6 +181,21 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+         self._ref_ang = jp.array(sel("ang_vel"))
+         self._ref_contacts = jp.array(sel("contacts"))
+         self._ref_kp = jp.array(sel("keypts"))
++        self._kp_set = man.get("keypoint_set", "v1")
++        keypoint_set = KEYPOINT_SETS[self._kp_set]
++        # sampling weights (CURATION_WEIGHTS, JSON {clip id: weight}): assigned once to the full pool; each clip of this
++        # env keeps its weight and they are renormalised, so a filter never restores the share of what it removed
++        self._clip_p = None
++        if os.environ.get("CURATION_WEIGHTS"):
++            w = json.load(open(os.environ["CURATION_WEIGHTS"]))
++            by_index = {c["index"]: c["id"] for c in man["clips"]}
++            missing = [by_index[int(i)] for i in idx if by_index[int(i)] not in w]
++            if clip_ids is None:  # training: every clip needs a weight (an evaluator passes clip_ids and draws no clips)
++                assert not missing, f"clips without a sampling weight: {missing[:5]}"
++            if not missing:
++                w = np.array([w[by_index[int(i)]] for i in idx], dtype=float)
++                assert (w > 0).all(), "sampling weights must be positive"
++                self._clip_p = jp.array(w / w.sum())
+         self._ref_len = jp.array(np.asarray(lib["length"])[idx])
+         # per-clip motion amplitude (rms distance from home over the clip's real frames) -> per-clip tolerances
+         home_ctrl = np.asarray(m.keyframe("home").ctrl)
+@@ -198,8 +223,9 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+         self._feet_geom_id = np.array([m.geom(n).id for n in constants.FEET_GEOMS])
+         self._feet_site_id = np.array([m.site(n).id for n in constants.FEET_SITES])
+         self._base_body_id = m.body("base").id
+-        self._kp_site = np.array([m.site(n).id for k, n in KEYPOINTS if k == "site"])
+-        self._kp_body = np.array([m.body(n).id for k, n in KEYPOINTS if k == "body"])
++        self._kp_site = np.array([m.site(n).id for k, n, _ in keypoint_set if k == "site"])
++        self._kp_body = np.array([m.body(n).id for k, n, _ in keypoint_set if k == "body"])
++        self._kp_off = jp.array([o for k, _, o in keypoint_set if k == "body"])
+         qns = np.zeros(self._nu)
+         for i, j in enumerate(self.actuator_names):
+             nc = self._config.noise_config.scales
+@@ -216,7 +242,9 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+         d.qpos[0:3] = 0
+         d.qpos[3:7] = [1, 0, 0, 0]
+         mujoco.mj_kinematics(m, d)
+-        return np.array([d.site_xpos[m.site(n).id] if k == "site" else d.xpos[m.body(n).id] for k, n in KEYPOINTS])
++        return np.array([d.site_xpos[m.site(n).id] if k == "site" else
++                         d.xpos[m.body(n).id] + d.xmat[m.body(n).id].reshape(3, 3) @ np.array(o)
++                         for k, n, o in KEYPOINT_SETS[self._kp_set]])
+ 
+     def _ref(self, clip, k):
+         k = jp.minimum(k, self._ref_len[clip] - 1)
+@@ -232,7 +260,10 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+ 
+     def _keypoints(self, data):
+         p0, R = self._base_frame(data)
+-        pts = jp.concatenate([data.site_xpos[self._kp_site], data.xpos[self._kp_body]])
++        body = data.xpos[self._kp_body]
++        if self._kp_set != "v1":
++            body = body + jp.einsum("kij,kj->ki", data.xmat[self._kp_body].reshape(-1, 3, 3), self._kp_off)
++        pts = jp.concatenate([data.site_xpos[self._kp_site], body])
+         return (pts - p0) @ R  # body frame (R^T (p - p0)), rows in KEYPOINTS order: sites then bodies
+ 
+     def _body_lin_vel(self, data):
+@@ -248,7 +279,10 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+     # -------------------------------------------------------------------- reset
+     def reset(self, rng: jax.Array) -> mjx_env.State:
+         rng, k_clip, k_rsi, k_start = jax.random.split(rng, 4)
+-        clip = jax.random.randint(k_clip, (), 0, self._n_clips)
++        if self._clip_p is None:
++            clip = jax.random.randint(k_clip, (), 0, self._n_clips)
++        else:
++            clip = jax.random.choice(k_clip, self._n_clips, p=self._clip_p)
+         L = self._ref_len[clip]
+         start = jp.where(jax.random.uniform(k_rsi) < self._config.rsi_prob,
+                          jax.random.randint(k_start, (), 0, jp.maximum(L - self._config.rsi_tail, 1)), 0)
+@@ -264,7 +298,8 @@ class Tracking(open_duck_mini_v2_base.OpenDuckMiniV2Env):
+         qpos = self._home_q
+         qpos = qpos.at[0:3].set(jp.array([0.0, 0.0, ref["pos"][2]]))
+         qpos = qpos.at[3:7].set(quat)
+-        qpos = self.set_actuator_joints_qpos(ref["q"], qpos)
++        q_start = jp.clip(ref["q"], self._ctrl_lo, self._ctrl_hi) if self._config.fixes.reset_in_range else ref["q"]
++        qpos = self.set_actuator_joints_qpos(q_start, qpos)
+         Rw = math.quat_to_mat(quat)
+         qvel = jp.zeros(self.mjx_model.nv)
+         ang = ref["ang"] if self._config.fixes.reset_angvel_body else Rw @ ref["ang"]  # free joint: body-frame rate
+-- 
+2.50.1
+
