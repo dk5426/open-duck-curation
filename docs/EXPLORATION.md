@@ -197,3 +197,22 @@ step 1, and the lists are made from its own scores. Arms: Everything, within typ
 as in seed 0 since it does not depend on the parent) and raw error (14.4M policy), continued to 64.9M total steps. Perfect, Random and an
 arm that keeps 50% are not run. Reported as it comes: the number of good clips in each list, skill at 28.8, 43.3 and 64.9M and steps to 0.9
 coverage, next to seed 0. Two seeds show the size of the differences between runs; they do not give an interval.
+
+## Phase 1 (2026-11-30): early within-type selection, seeds 1 to 3
+
+Written before seeds 2 and 3 and the added arms of seed 1 start; seed 1's four arms (Everything, within type, within type without a policy,
+raw error) were launched earlier today (section above) and their results had not been read. Seed 0 of the pilot was read and used to
+choose this design (score at 14.4M, within-type rank, arms), so **seed 0 is development data; seeds 1, 2 and 3 are the test.** Seeds are never mixed with
+seed 0 in a claim. Each seed has its own parent (trained from scratch on the 408 clips of b2 V to 14.4M steps), its own
+scores and lists, and the same seven arms, each continued to 64.9M total steps (restart of policy, value, normaliser; new
+Adam state in every arm).
+
+- **Arms:** Everything (408 clips); Perfect (84 good); Random (84 of 408, its own draw per seed); Raw error (84 lowest raw e); Within type
+  (84 lowest e relative to the motion type, 14.4M policy); Within type, no policy (84, open-loop playback; the same list for every
+  seed); Within type 50% (the 204 lowest within-type ranks, 14.4M policy), because the right number is not known in practice.
+- **Reported per seed (seeds 1 to 3):** total steps to 0.9 coverage, counted from 0; skill at 28.8, 43.3 and 64.9M; the same
+  for the five walking, turning and side-step types (named beforehand); falls; number of good clips in each list.
+- **Read as:** within-type against Everything, Random and Raw (does it help), against Perfect (does it reach the ceiling), against no
+  policy (is the policy needed), and at 50% against 84 (is the number needed). Three seeds show spread, not an interval; no threshold is set.
+- **Limits:** the exam motions (210) were used during development and are not a fresh exam; one library (kinematic impossibility only);
+  the selection number (84) is known for five of the arms.
