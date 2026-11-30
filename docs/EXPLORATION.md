@@ -33,8 +33,10 @@ learner and exam. Written after seed 0 of X1 was scored (A and V read, D not yet
   A (84 clips, all clean) asks how much of a clean motion its impossible version can replace.
 - **Larger libraries:** `clips_x1b2`, the same good clips and exam (checked bit for bit) with impossible clips at six levels
   (0.1, 0.15, 0.2, 0.25, 0.3, 0.4 rad): 324 versions (V) and 648 different motions (D), so the good clips are 21% and 11%
-  of the training list instead of 34%. Seed 0. Larger ones the same way if time allows. Of the 324 versions, 61 have a
-  near copy (joint rms below 0.02 rad) elsewhere in the set, because only 84 clips are the sources. Adding good clips would
+  of the training list instead of 34%. Seed 0. `clips_x1b4` (built 30 Nov, checked the same way) doubles
+  the cells where possible: 632 versions and 1296 different motions, so the good clips are 12% and 6% of the list. Of the 324 versions of b2, 61 have a near copy
+  (joint rms below 0.02 rad) elsewhere in the set, and of the 632 of b4, 206, because only 84 clips are the sources: the larger
+  sets add less variety than clips. Adding good clips would
   be a different question and is not part of this.
 
 Main reading, fixed for X1 before any coverage number of A or V was computed, after their early mean and per-type e had been seen: skill of a motion = the smallest of the
