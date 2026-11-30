@@ -33,8 +33,8 @@ learner and exam. Written after seed 0 of X1 was scored (A and V read, D not yet
   split ten types cleanly by gait or speed. A42 kept the gentle walks, side steps and turns, the normal marches, the fast
   crouches, bows and head moves and the half-speed sways, and dropped the other speed; hop, dance, headbang and twist were
   mixed, stomp and kick have one clip each, of which A42 kept the kick. So W42 adds impossible versions of the other speed.
-  The 1 Hz sways were dropped, and A42 and V42 fall on fast sways of the exam. V42 - A42 compares like with like; the
-  reading of W42, and of A42 against A, has to carry this.)
+  The 1 Hz sways were dropped, and A42 and V42 fall on fast sways of the exam. V42 - A42 shares the good clips, though
+  A42's falls on fast sways flatter V42's late values; the reading of W42, and of A42 against A, has to carry this.)
   Seed 0. V42 - A42 is the effect of impossible clips beside their clean versions, W42 - A42 without them, and W42 against
   A (84 clips, all clean) asks how much of a clean motion its impossible version can replace.
 - **Larger libraries:** `clips_x1b2`, the same good clips and exam (checked bit for bit) with impossible clips at six levels
@@ -51,3 +51,30 @@ more than 0.05 m; turning: heading error, if it turns more than 0.2 rad), each c
 rollouts that did not fall; coverage at t = share of motions with skill of at least t, averaged within a type and then
 over the 14 types; mean skill = the area under that curve. Also the worst type at 0.5, mean e, and falls. The contact
 pattern is not in it: a policy that never leaves the ground can count a hop as done.
+
+### Observations of X1 and X1b (30 Nov)
+
+All numbers are mean skill on the 210 exam motions, seed 0 unless stated; A, V and D have a second seed. Differences below
+about 0.015 to 0.02 (the size of the same-arm seed differences of A, V and D) are not read. No hypothesis was fixed for
+these arms, so they are observations to plan from, not tests.
+
+- **Impossible clips slow learning (at equal total steps).** V and D are below A from about 20M to 90M steps (the
+  97M gap of 0.013 to 0.025 is near the seed spread). Steps to 0.9
+  coverage (seeds 0 / 1): A 31.0 / 31.4M, V 44.2 / 43.3M, D 41.4 / 41.5M, i.e. V and D need 1.3 to 1.45 times the steps. At
+  201.9M the arms are level (0.822, 0.824, 0.817; one seed, no second run that long). Falls are 0% in all of them.
+- **The cost grows with the number of impossible clips.** V with 162, 324 and 632 versions: steps to 0.9 coverage 44.2, 62.2,
+  80.5M (A 31.0M). D with 162, 648 and 1296 other motions: 41.4, 73.0M, not reached by 97M. Skill at 97.3M: V 0.806, 0.797,
+  0.775; D 0.804, 0.760, 0.679 (A 0.821).
+- **Clean twin (A42 / V42 / W42, one seed, see the note on the split above).** V42 minus A42 has the same shape as V minus A
+  (-0.079 at 28.8M, -0.003 at 97.3M; without the sway type -0.012 at 97.3M). W42, versions of motions not trained clean, is
+  behind A42 by up to -0.115 (28.8M) and equal to slightly behind at the end (-0.007; without sway -0.028). Adding the
+  impossible versions of motions does not replace the clean motions: W42 is -0.092 at 28.8M and -0.034 at 97.3M against A.
+- **Equal practice.** The measured share of steps on good clips (step_share.py, 2048 environments, 4 checkpoints): V 49% to
+  43% as training proceeds, D 48% to 40%, b2 V 32 to 28%, b2 D 18 to 15%, b4 V 19 to 17%, b4 D 10 to 8%. At the same number
+  of steps on good clips, the V and D arms are above A, more so for the larger sets (the
+  V and D runs tie with A once they have about 45M good steps; b4 V at 97.3M total has 17.3M good steps
+  and skill 0.775; A with 17.3M good steps has about 0.50 or 0.48). So impossible clips teach something that is useful on the
+  exam, or their extra updates do: the runs have about 2 to 12 times the total steps of A at equal good steps, and the
+  control with the updates held fixed was not run. This does not say how to weight the two effects.
+- The early 3.6M values put A behind all others by 0.03 to 0.05 in each pair; nothing is built on it.
+- The contact pattern is not in the skill, so a hop can count as done without leaving the ground.
