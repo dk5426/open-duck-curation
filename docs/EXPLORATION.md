@@ -54,14 +54,16 @@ pattern is not in it: a policy that never leaves the ground can count a hop as d
 
 ### Observations of X1 and X1b (30 Nov)
 
-All numbers are mean skill on the 210 exam motions, seed 0 unless stated; A, V and D have a second seed. Differences below
-about 0.015 to 0.02 (the size of the same-arm seed differences of A, V and D) are not read. No hypothesis was fixed for
-these arms, so they are observations to plan from, not tests.
+All numbers are mean skill on the 210 exam motions, seed 0 unless stated; A, V and D have a second seed. Two runs of
+the same arm differ by up to 0.031 (A at 10.8M; 0.025 at 14.4M) and by up to 0.015 from 21.6M on. (Corrected 30 Nov: an earlier
+version gave 0.015 to 0.02 for all checkpoints.) The possible
+readings of X1 were written before; there was no pass bar, so these are observations to plan from, not tests.
 
-- **Impossible clips slow learning (at equal total steps).** V and D are below A from about 20M to 90M steps (the
-  97M gap of 0.013 to 0.025 is near the seed spread). Steps to 0.9
+- **Impossible clips slow learning (at equal total steps).** V and D are below A in all four seed pairings from 21.6M
+  to 97.3M steps; the gap is 0.025 to 0.098 up to 64.9M and 0.009 to 0.025 at 86.5M and 97.3M, about the size of the seed spread. Steps to 0.9
   coverage (seeds 0 / 1): A 31.0 / 31.4M, V 44.2 / 43.3M, D 41.4 / 41.5M, i.e. V and D need 1.3 to 1.45 times the steps. At
-  201.9M the arms are level (0.822, 0.824, 0.817; one seed, no second run that long). Falls are 0% in all of them.
+  201.9M the arms are level (0.822, 0.824, 0.817; one seed, no second run that long). Falls are below 1% of rollouts, and only in the first three
+  checkpoints of some runs, so falling does not explain the gap. (Corrected 30 Nov: "0% in all of them".)
 - **The cost grows with the number of impossible clips.** V with 162, 324 and 632 versions: steps to 0.9 coverage 44.2, 62.2,
   80.5M (A 31.0M). D with 162, 648 and 1296 other motions: 41.4, 73.0M, not reached by 97M. Skill at 97.3M: V 0.806, 0.797,
   0.775; D 0.804, 0.760, 0.679 (A 0.821).
@@ -76,5 +78,8 @@ these arms, so they are observations to plan from, not tests.
   and skill 0.775; A with 17.3M good steps has about 0.50 or 0.48). So impossible clips teach something that is useful on the
   exam, or their extra updates do: the runs have about 2 to 12 times the total steps of A at equal good steps, and the
   control with the updates held fixed was not run. This does not say how to weight the two effects.
+- **Where the cost sits.** At 97.3M the types without travel or turning are nearly unaffected; the loss is in turning in place (A 0.73,
+  b4 V 0.48, b4 D 0.25), side steps (0.84, 0.74, 0.59), walking back (0.84, 0.75, 0.54) and the walks. Headbang at 28.8M goes the
+  other way for V (0.36 A, 0.52 V; seed 0).
 - The early 3.6M values put A behind all others by 0.03 to 0.05 in each pair; nothing is built on it.
 - The contact pattern is not in the skill, so a hop can count as done without leaving the ground.
