@@ -139,3 +139,24 @@ among the 84 best scored (random: 17 on V, 10 on D).
 - Limits as in the entry: U (and the type label on D) is perfect by construction; the impossible clips here are all joint-range or
   joint-speed ones, which open-loop playback and U see directly. Whether a trained policy finds balance or contact
   problems that open-loop playback cannot was not tested.
+
+## X2, pilot (2026-11-30): train on everything to 14.4M, select, continue the same policy
+
+Written before any run of the pilot starts (step 1 above is known). Parent: the b2 V run (84 good and 324 impossible versions), seed 0,
+at 14.4M steps. Six arms continue from it for 50.5M steps (64.9M in total) with the settings of X1; every arm restarts in the same
+way (policy, value network and input normaliser are restored, the Adam state is not, so also "everything" goes through a restart).
+Seed 0. One policy per arm, so a difference between two arms below about 0.02 to 0.03 in skill (the spread of two runs of the same
+arm after 14M steps) is not read, and nothing is claimed beyond this library.
+
+- **Everything:** the 408 clips. **Perfect:** the 84 good clips.
+- **Within, 14.4M:** the 84 clips with the lowest error relative to their motion type, from the parent policy. **Within, no policy:** the same
+  from the zero-action playback. **Raw, 14.4M:** the 84 lowest raw errors (it has no good clip of four types). **Random:** 84 of the 408.
+- The five selected arms all keep 84 clips, so only the choice differs; 84 is the number of good clips, which a user would not know.
+- **Measured:** exam (210 motions) mean skill and 0.9 coverage, type by type, at total steps 18.0, 21.6, 25.2, 28.8, 36.0, 43.3, 50.5, 57.7 and
+  64.9M, counted from 0, so the parent's 14.4M steps are in every arm's cost. Main: total steps to 0.9 coverage and mean
+  skill at 28.8, 43.3 and 64.9M. Also b2 V from scratch (to compare with "everything" restarted) and A from scratch.
+- **Possible readings, not bars:** a selected arm near Perfect means the choice is good; near Random, that it carried no information;
+  below Everything, that it dropped good clips that cost more than the impossible ones it removed. If Perfect itself is not faster than
+  Everything, curating at 14.4M is pointless whatever the score. Perfect against A from scratch shows the cost of the first 14.4M
+  steps on everything.
+- **Limits:** one library, one parent, one seed, only joint-range and joint-speed impossibility; U is perfect here.
