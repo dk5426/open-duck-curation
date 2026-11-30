@@ -83,3 +83,25 @@ readings of X1 were written before; there was no pass bar, so these are observat
   other way for V (0.36 A, 0.52 V; seed 0).
 - The early 3.6M values put A behind all others by 0.03 to 0.05 in each pair; nothing is built on it.
 - The contact pattern is not in the skill, so a hop can count as done without leaving the ground.
+
+## X2, step 1 (2026-11-30): how early does a policy trained on everything tell impossible from good clips?
+
+A scorer that is trained on everything and thrown away costs more steps than the selection saves in most of the X1b cases. If
+the clips can be scored early and the same policy continued on the selected ones, the scorer's steps are not lost. This step
+trains nothing: it scores the training clips with checkpoints that exist. Written before any training-clip score of these
+checkpoints was computed (their exam results are known, see X1b).
+
+- **Runs:** b2 V (84 good, 324 impossible versions) and b2 D (84 good, 648 impossible motions of other kinds), seed 0, at 3.6,
+  7.2, 10.8, 14.4, 21.6 and 28.8M steps. Every training clip, from frame 0, 10 rollouts, deterministic.
+- **Scores (low = keep):** raw e; e ranked within the motion type (no labels used); progress = e now / e at about half the
+  steps (7.2 vs 3.6, 14.4 vs 7.2, 28.8 vs 14.4; 10.8 vs 3.6 and 21.6 vs 10.8 are further apart and only shown). Also score_v2
+  (e plus travel and heading), because e is blind to both.
+- **References:** zero action (the reference played open loop, no policy), random order, and the unavoidable error U, which is
+  perfect here by construction because the impossible clips were defined with it.
+- **Read:** AUC of good against impossible; how many of the 84 good clips are among the 84 best scored; how many of the 14 types
+  lose all their good clips then; the share of good clips thrown away when half the list is kept; for V, how often an
+  impossible version scores worse than its own good original; all by impossibility level.
+- **Moment:** for each score, the earliest checkpoint whose AUC on V is within 0.02 of its AUC at 28.8M; D is read at that
+  checkpoint. No pass bar. The result decides whether a fine-tuning pilot is worth running.
+- **Known limits:** in D the type gives the label away (the impossible motions are six families without good clips), so the
+  within-type score is only read on V. V's impossible versions are uneven over the types (hop 6, twist 40). One seed.
