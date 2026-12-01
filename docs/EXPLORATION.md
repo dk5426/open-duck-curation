@@ -246,3 +246,28 @@ saving of type-normalised selection, change with the number of infeasible clips?
 - **Measured:** as Phase 1 (total steps to 0.9 coverage, skill at 28.8, 43.3 and 64.9M, by type). One seed, so only trends over the
   number of infeasible clips are read, none of them between neighbouring points.
 - **Note:** the number kept (84) equals the number of feasible clips at every ratio, so a user would not know it; no 50% arm here.
+
+### Observations of Phase 1 (1 Dec)
+
+Seeds 1 to 3, seven arms each, from the plan above; no run failed. Seed 0 is development data and not in the numbers. Means of three seeds at 64.9M steps;
+steps until 0.9 coverage with the lowest and highest seed. Skill, then the mean over the five walking, turning and side-step types.
+
+| | feasible kept | skill | walk/turn | steps to 0.9 coverage |
+|---|---|---|---|---|
+| Perfect | 84 / 84 | 0.811 | 0.80 | 32.4M (30.2 to 34.2) |
+| Type-normalised, 14.4M policy | 67 / 84 (65, 70, 66) | 0.802 | 0.79 | 34.8M (34.5 to 35.3) |
+| Type-normalised, no policy | 62 / 84 | 0.791 | 0.78 | 39.3M (34.4 to 46.9) |
+| Type-normalised, half of the clips | 83 / 204 (81, 84, 83) | 0.778 | 0.73 | 44.0M (43.0 to 45.8) |
+| Everything | 84 / 408 | 0.736 | 0.61 | 61.0, 61.3M, not by 64.9M (0.895 at the end) |
+| Random | 13 / 84 (14, 9, 16) | 0.661 | 0.45 | not by 64.9M in any seed |
+| Raw error, 14.4M policy | 51 / 84 (48, 54, 52) | 0.606 | 0.22 | not by 64.9M in any seed |
+
+- Type-normalised selection is 0.06 to 0.07 in skill above Everything in every seed and reaches 0.9 coverage in 42 and 44% fewer steps in
+  seeds 2 and 3 (at least 47% in seed 1, where Everything does not reach it). It is 0.009 below Perfect in skill and 2.4M steps behind.
+- Raw error is below Everything in every seed. Random is above raw error in seeds 1 and 2, below in seed 3, and above on average.
+- Head motions lose: the type-normalised list keeps 1, 6 and 2 of the 6 feasible head clips (seeds 1, 2, 3); head skill is 0.66, 0.73 and 0.62
+  against 0.73, 0.70 and 0.72 for Everything. The 14.4M policy cannot yet tell feasible from infeasible head motions.
+- No policy: lower in skill by 0.011, steps vary more, headbang lower (0.48 against 0.67); falls up to 2.3% at a checkpoint.
+- Half of the clips costs about 9M steps against 84 (44.0 against 34.8M) and is still 17M below Everything.
+- Read as observations: three seeds, one library, the exam was used in development, the number kept (84) is known for five of the arms, and the arms
+  were chosen on seed 0.
