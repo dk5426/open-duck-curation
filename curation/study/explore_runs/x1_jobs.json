@@ -1,0 +1,56 @@
+[
+ {
+  "name": "x1_A_s1",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/A.json",
+  "seed": 1
+ },
+ {
+  "name": "x1_V_s1",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/V.json",
+  "seed": 1
+ },
+ {
+  "name": "x1_D_s1",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/D.json",
+  "seed": 1
+ },
+ {
+  "name": "x1_A42_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/A42.json",
+  "seed": 0
+ },
+ {
+  "name": "x1_V42_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/V42.json",
+  "seed": 0
+ },
+ {
+  "name": "x1_W42_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1/W42.json",
+  "seed": 0
+ },
+ {
+  "name": "x1b2_V_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b2/V.json",
+  "seed": 0,
+  "lib": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b2"
+ },
+ {
+  "name": "x1b2_D_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b2/D.json",
+  "seed": 0,
+  "lib": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b2"
+ },
+ {
+  "name": "x1b4_V_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b4/V.json",
+  "seed": 0,
+  "lib": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b4"
+ },
+ {
+  "name": "x1b4_D_s0",
+  "clips": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b4/D.json",
+  "seed": 0,
+  "lib": "$OPENDUCK_ROOT/open-duck-curation/data/clips_x1b4"
+ }
+]
