@@ -232,3 +232,17 @@ pattern; no absolute amplitude or speed, so a clip sped up or enlarged stays nea
   their own; with the invariant descriptor and 8 clusters 46, against 48 for the raw error. Within-type ranking cannot remove a whole
   infeasible type, raw error can.
 - Not tested: a rule that combines both, other descriptors, unlabelled human data.
+
+## Ratio study (2026-11-30): feasible to infeasible clips, seed 1
+
+Written before any run of it starts (Phase 1 seed 1 read for its four first arms; seeds 2 and 3 running). Question: how does the cost of infeasible clips, and the
+saving of type-normalised selection, change with the number of infeasible clips?
+
+- **Libraries:** the 84 feasible clips with 84, 162 and 324 infeasible versions (the 324 is Phase 1's seed 1, already run), as subsets of the same
+  324 versions, balanced over the three kinds and six levels (draw fixed, rng seed 0), so only the number changes; and with 632 versions (`clips_x1b4`), which has
+  other levels-cell counts and near copies, so it is a separate point.
+- **Per ratio:** a parent trained from scratch on the list to 14.4M (seed 1), its clips scored, five arms continued to 64.9M: Everything, Perfect,
+  type-normalised by the parent (14.4M), type-normalised without a policy, raw error; 84 clips kept in the selecting arms.
+- **Measured:** as Phase 1 (total steps to 0.9 coverage, skill at 28.8, 43.3 and 64.9M, by type). One seed, so only trends over the
+  number of infeasible clips are read, none of them between neighbouring points.
+- **Note:** the number kept (84) equals the number of feasible clips at every ratio, so a user would not know it; no 50% arm here.
