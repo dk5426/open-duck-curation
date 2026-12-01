@@ -271,3 +271,23 @@ steps until 0.9 coverage with the lowest and highest seed. Skill, then the mean 
 - Half of the clips costs about 9M steps against 84 (44.0 against 34.8M) and is still 17M below Everything.
 - Read as observations: three seeds, one library, the exam was used in development, the number kept (84) is known for five of the arms, and the arms
   were chosen on seed 0.
+
+### Observations of the ratio study (1 Dec)
+
+Seed 1, one run per arm and ratio (84, 162, 324, 632 infeasible clips beside the 84 feasible; 324 is Phase 1's seed 1). No run failed. Steps until 0.9
+coverage / skill at 64.9M / feasible clips among the 84 kept (selecting arms).
+
+| infeasible clips | 84 | 162 | 324 | 632 |
+|---|---|---|---|---|
+| Everything | 39.9M / 0.793 | 52.1M / 0.763 | not by 64.9M / 0.733 | not by 64.9M / 0.691 |
+| Type-normalised, 14.4M policy | 33.6M / 0.807 / 75 | 33.0M / 0.809 / 72 | 34.6M / 0.800 / 65 | 40.5M / 0.787 / 60 |
+| Type-normalised, no policy | 33.9M / 0.803 / 73 | 36.8M / 0.787 / 64 | 36.8M / 0.796 / 62 | 45.5M / 0.771 / 56 |
+| Raw error, 14.4M policy | 34.4M / 0.781 / 72 | 39.0M / 0.783 / 65 | not by 64.9M / 0.586 / 48 | not by 64.9M / 0.564 / 39 |
+| Perfect | 31.9M / 0.808 | 33.2M / 0.806 | 32.8M / 0.810 | 32.1M / 0.810 |
+
+- Everything gets slower with every step (39.9M, 52.1M, then not within 64.9M), type-normalised stays near Perfect up to 324 and loses at 632 (40.5M).
+- Raw error works at 84 and 162 infeasible clips (34.4M and 39.0M, every type still present) and collapses at 324 and 632, where it has no feasible clip
+  of the walking types (at 632 also none of bow, side step and turn in place). So the failure of raw error depends on the ratio.
+- At 632 the type-normalised list keeps 60 of 84 feasible clips; with the no-policy score 56.
+- One seed, and the 632 library differs from the other three (near copies, cell counts). Trends only, no difference between neighbouring points is read. The
+  number kept (84) is the true number of feasible clips at every ratio.
