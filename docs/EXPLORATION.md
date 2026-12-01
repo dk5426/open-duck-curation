@@ -291,3 +291,16 @@ coverage / skill at 64.9M / feasible clips among the 84 kept (selecting arms).
 - At 632 the type-normalised list keeps 60 of 84 feasible clips; with the no-policy score 56.
 - One seed, and the 632 library differs from the other three (near copies, cell counts). Trends only, no difference between neighbouring points is read. The
   number kept (84) is the true number of feasible clips at every ratio.
+
+## Ratio study, seeds 2 and 3 (2026-12-01)
+
+Written before any run of it starts; seed 1 of the ratio study (above) and Phase 1's three seeds are known. The same study for seeds 2 and 3: a new
+parent per ratio and seed, trained from scratch on the same fixed clip lists (the balanced 84 and 162 subsets and the 632 library of seed 1, so only
+the policy changes between seeds), its own scores and lists, and the same five arms to 64.9M steps. The 324 point of seeds 2 and 3 is
+Phase 1's. The open-loop scores are those of the clips and do not depend on the parent.
+
+- Reported as it comes, next to seed 1: per ratio and seed, total steps to 0.9 coverage, skill at 28.8, 43.3 and 64.9M, the walking and turning
+  mean, the number of feasible clips in each list. Three seeds show spread, not an interval; trends over the ratio are read across all
+  three seeds, differences between neighbouring points are not.
+- Same limits as seed 1: the 632 library has near copies and other cell counts, the number kept (84) is known at every ratio, exam used in
+  development.
