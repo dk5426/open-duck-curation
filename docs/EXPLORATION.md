@@ -304,3 +304,20 @@ Phase 1's. The open-loop scores are those of the clips and do not depend on the 
   three seeds, differences between neighbouring points are not.
 - Same limits as seed 1: the 632 library has near copies and other cell counts, the number kept (84) is known at every ratio, exam used in
   development.
+
+## Phase 2 (2026-12-01): type-normalised selection with off-policy learners, seed 1
+
+Written before any run of it starts (Phase 1 and the ratio study are known). Question: does early type-normalised selection help other learners as it helps PPO?
+
+- **Learners:** FastTD3 and FastSAC, the two off-policy learners that passed the competence gate of the earlier study (Phase 2 v2); their best configuration
+  of that gate (FastTD3 defaults, FastSAC with discount 0.97), not tuned again for this library. ARS and plain SAC did not pass; DAgger is not run (it copies a PPO teacher).
+- **Continuing:** `curation/study/resume_alt.py` continues a saved policy: networks and normalisers restored, new optimisers (as in the PPO
+  arms), replay buffer refilled with the restored policy for 128 vector steps before the first update, checkpoints every 3.6M env steps. Smoke-tested on the CPU for
+  both learners (with learning off the restored networks end equal to the parent's).
+- **Protocol:** as Phase 1 of PPO. A parent per learner, trained from scratch on the 408 clips of b2 V to 14.4M env steps, scores the clips, then four arms
+  continue from it to 64.9M env steps: Everything, Perfect, type-normalised (84 clips), raw error (84 clips). Same exam (210 motions), 1024 parallel environments
+  (the learners' own number; PPO has 8192), so the number of gradient updates per env step differs from PPO and is not equal.
+- **Gate, before the other arms:** the Everything arm must reach a mean skill of 0.36 (half of PPO's 0.73 at 64.9M) and no more than 20% falls at its last
+  checkpoint. Otherwise the learner is reported as not following the library at this budget and no other arm is run.
+- **Seeds:** seed 1 only. One seed is a first look; nothing is concluded about a learner beyond "follows" or "does not follow" and the direction of the arms.
+- **Reported:** total env steps to 0.9 coverage, skill at 28.8, 43.3 and 64.9M, walking and turning mean, by learner, next to PPO's seed 1 numbers.
